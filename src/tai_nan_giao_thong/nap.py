@@ -94,6 +94,7 @@ def nap_vehicle(duong_dan: str | Path) -> pd.DataFrame:
 
 def nap_collision(duong_dan: str | Path) -> pd.DataFrame:
     """Nap du lieu vu tai nan."""
+
     cot_can_thiet = [
         "collision_index",
         "collision_severity",
@@ -108,8 +109,12 @@ def nap_collision(duong_dan: str | Path) -> pd.DataFrame:
         "road_surface_conditions",
         "urban_or_rural_area",
         "number_of_vehicles",
-        "number_of_casualties"
+        "number_of_casualties",
+        "collision_injury_based",
+        "police_force",
+        "first_road_class"
     ]
+
     return doc_csv(
         duong_dan,
         usecols=cot_can_thiet,
@@ -119,6 +124,7 @@ def nap_collision(duong_dan: str | Path) -> pd.DataFrame:
 
 def nap_casualty(duong_dan: str | Path) -> pd.DataFrame:
     """Nap du lieu nan nhan."""
+
     cot_can_thiet = [
         "collision_index",
         "vehicle_reference",
@@ -130,8 +136,11 @@ def nap_casualty(duong_dan: str | Path) -> pd.DataFrame:
         "casualty_severity",
         "casualty_type",
         "car_passenger",
-        "bus_or_coach_passenger"
+        "bus_or_coach_passenger",
+        "collision_year",
+        "casualty_injury_based"
     ]
+
     return doc_csv(
         duong_dan,
         usecols=cot_can_thiet,
