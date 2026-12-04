@@ -1,16 +1,3 @@
-"""Module làm sạch và chuẩn hóa dữ liệu bảng Casualties (STATS19).
-
-Đặt tại: `src/tai_nan_giao_thong/lam_sach.py`
-Tuân theo quy chuẩn xử lý lỗi (`DuLieuError`) và các hàm tiện ích dùng chung
-từ `src.tai_nan_giao_thong.tien_ich`.
-
-Bao gồm các đầu mục Tiến độ TV3:
-- Mục 1: Hoàn thiện các hàm làm sạch Casualty.
-- Mục 2: Chuẩn hóa khóa tham chiếu và mã phân loại.
-- Mục 3: Kiểm tra miền giá trị mức độ thương tích.
-- Mục 4: Xây dựng hàm lựa chọn 12 thuộc tính Casualty.
-"""
-
 import pandas as pd
 
 from src.tai_nan_giao_thong.lop_co_so import DuLieuError
