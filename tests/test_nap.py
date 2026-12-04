@@ -121,6 +121,7 @@ COT_COLLISION = [
     "collision_index",
     "collision_severity",
     "collision_year",
+    "collision_ref_no",
     "date",
     "time",
     "day_of_week",
