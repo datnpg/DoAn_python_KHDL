@@ -107,15 +107,51 @@ def test_doc_csv_tuy_chinh(tmp_path):
 
 # 4. Ba ham nap du lieu
 
-COT_VEHICLE = ["collision_index", "vehicle_reference", "age_of_vehicle",
-               "vehicle_type", "first_point_of_impact", "age_of_driver", "collision_year"]
-COT_COLLISION = ["collision_index", "collision_severity", "collision_year", "date", "time",
-                 "day_of_week", "road_type", "speed_limit", "light_conditions", "weather_conditions",
-                 "road_surface_conditions", "urban_or_rural_area", "number_of_vehicles", "number_of_casualties"]
-COT_CASUALTY = ["collision_index", "vehicle_reference", "casualty_reference", "casualty_class",
-                "sex_of_casualty", "age_of_casualty", "age_band_of_casualty", "casualty_severity",
-                "casualty_type", "car_passenger", "bus_or_coach_passenger"]
+COT_VEHICLE = [
+    "collision_index",
+    "vehicle_reference",
+    "age_of_vehicle",
+    "vehicle_type",
+    "first_point_of_impact",
+    "age_of_driver",
+    "collision_year"
+]
 
+COT_COLLISION = [
+    "collision_index",
+    "collision_severity",
+    "collision_year",
+    "date",
+    "time",
+    "day_of_week",
+    "road_type",
+    "speed_limit",
+    "light_conditions",
+    "weather_conditions",
+    "road_surface_conditions",
+    "urban_or_rural_area",
+    "number_of_vehicles",
+    "number_of_casualties",
+    "collision_injury_based",
+    "police_force",
+    "first_road_class"
+]
+
+COT_CASUALTY = [
+    "collision_index",
+    "vehicle_reference",
+    "casualty_reference",
+    "casualty_class",
+    "sex_of_casualty",
+    "age_of_casualty",
+    "age_band_of_casualty",
+    "casualty_severity",
+    "casualty_type",
+    "car_passenger",
+    "bus_or_coach_passenger",
+    "collision_year",
+    "casualty_injury_based"
+]
 
 @pytest.mark.parametrize("ham_nap, cot", [
     (nap_vehicle, COT_VEHICLE),
