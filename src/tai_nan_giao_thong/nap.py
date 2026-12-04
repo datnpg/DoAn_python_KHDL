@@ -119,7 +119,8 @@ def nap_collision(duong_dan: str | Path) -> pd.DataFrame:
     return doc_csv(
         duong_dan,
         usecols=cot_can_thiet,
-        dtype={"collision_index": "string"}
+        dtype={"collision_index": "string",
+               "collision_ref_no": "string"}
     )
 
 
