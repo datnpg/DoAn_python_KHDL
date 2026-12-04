@@ -154,6 +154,7 @@ COT_CASUALTY = [
     "casualty_injury_based"
 ]
 
+
 @pytest.mark.parametrize("ham_nap, cot", [
     (nap_vehicle, COT_VEHICLE),
     (nap_collision, COT_COLLISION),
@@ -162,14 +163,29 @@ COT_CASUALTY = [
 def test_nap_du_lieu(tmp_path, ham_nap, cot):
     du_lieu = {ten: [1] for ten in cot}
     du_lieu["collision_index"] = ["00012"]
+
+    # Bo sung kiem tra ma ho so tai nan
+    if "collision_ref_no" in cot:
+        du_lieu["collision_ref_no"] = ["00034"]
+
     du_lieu["extra"] = [99]
+
     tep = tmp_path / "mau.csv"
     pd.DataFrame(du_lieu).to_csv(tep, index=False)
+
     df = ham_nap(tep)
+
     assert df.shape == (1, len(cot))
     assert set(df.columns) == set(cot)
+
     assert df.loc[0, "collision_index"] == "00012"
     assert str(df["collision_index"].dtype) == "string"
+
+    # Kiem tra bao toan collision_ref_no
+    if "collision_ref_no" in cot:
+        assert df.loc[0, "collision_ref_no"] == "00034"
+        assert str(df["collision_ref_no"].dtype) == "string"
+
 
 
 @pytest.mark.parametrize("ham_nap", [nap_vehicle, nap_collision, nap_casualty])
