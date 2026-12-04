@@ -99,6 +99,7 @@ def nap_collision(duong_dan: str | Path) -> pd.DataFrame:
         "collision_index",
         "collision_severity",
         "collision_year",
+        "collision_ref_no",
         "date",
         "time",
         "day_of_week",
