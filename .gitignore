@@ -25,8 +25,14 @@ env/
 Thumbs.db
 
 # Du lieu goc dung luong lon
-data/raw/*
-!data/raw/.gitkeep
+!/data/
+!/data/raw/
+/data/raw/*
+!/data/raw/.gitkeep
+!/data/raw/CACH_LAY_DU_LIEU.md
+!/data/external/
+/data/external/*
+!/data/external/.gitkeep
 
 # Du lieu trung gian
 data/interim/*
