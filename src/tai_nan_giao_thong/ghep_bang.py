@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.tai_nan_giao_thong.lam_sach import lam_sach_ba_bang
+from .lam_sach_collisions import lam_sach_collisions, chon_thuoc_tinh_collisions
+from .lam_sach_vehicles import lam_sach_vehicle, chon_thuoc_tinh_vehicle
+from .lam_sach_casualties import lam_sach_casualties, chon_12_thuoc_tinh_casualty
 from src.tai_nan_giao_thong.lop_co_so import DuLieuError
 from src.tai_nan_giao_thong.tien_ich import kiem_tra_bang, kiem_tra_khoa
 
@@ -282,15 +284,9 @@ def chay_quy_trinh_ba_bang(
     duong_dan_json: str | Path | None = None,
 ) -> tuple[pd.DataFrame, dict[str, object]]:
     """Tích hợp trọn vẹn quy trình: làm sạch 3 bảng -> ghép bảng -> lập báo cáo chất lượng."""
-    sach = lam_sach_ba_bang(
-        df_collisions_raw,
-        df_vehicles_raw,
-        df_casualties_raw,
-        return_selected=True,
-    )
-    df_col = sach["collisions"]
-    df_veh = sach["vehicles"]
-    df_cas = sach["casualties"]
+    df_col = chon_thuoc_tinh_collisions(lam_sach_collisions(df_collisions_raw))
+    df_veh = chon_thuoc_tinh_vehicle(lam_sach_vehicle(df_vehicles_raw))
+    df_cas = chon_12_thuoc_tinh_casualty(lam_sach_casualties(df_casualties_raw))
 
     df_hop_nhat = ghep_ba_bang(
         df_casualties=df_cas,

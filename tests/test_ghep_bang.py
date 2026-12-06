@@ -1,9 +1,3 @@
-"""Kiểm thử pytest cho quy trình ghép 3 bảng trong `src/tai_nan_giao_thong/ghep_bang.py`.
-
-Đặt tại: `tests/test_ghep_bang.py`
-Chạy từ thư mục gốc đồ án: `pytest tests/test_ghep_bang.py`
-"""
-
 import json
 
 import pandas as pd
@@ -81,6 +75,7 @@ def tao_ba_bang_tho_mau() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     df_col_raw = pd.DataFrame(
         {
             "collision_index": [" 2024010000001 ", "2024010000002"],
+            "collision_ref_no": ["00001", "00002"],
             "speed_limit": [-1, 60],
             "collision_year": [2024, 2024],
             "collision_injury_based": [1, 1],
