@@ -157,8 +157,15 @@ def lam_sach_vehicle(
     ket_qua = chuan_hoa_khoa_vehicle(df)
 
     # 3. Chuẩn hóa tuổi phương tiện
+    """Trong dữ liệu Vehicle, có 26 bản ghi có age_of_vehicle = 2023"""
     ket_qua["age_of_vehicle"] = chuan_hoa_tuoi_vehicle(
         ket_qua["age_of_vehicle"]
+    )
+
+    # Xử lý giá trị tuổi phương tiện bất hợp lý
+    ket_qua["age_of_vehicle"] = xu_ly_ma_thieu(
+        ket_qua["age_of_vehicle"],
+        [2023]
     )
 
     # 4. Chuẩn hóa tuổi người lái
