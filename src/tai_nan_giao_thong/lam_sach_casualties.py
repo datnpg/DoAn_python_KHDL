@@ -1,7 +1,7 @@
 import pandas as pd
 
-from src.tai_nan_giao_thong.lop_co_so import DuLieuError
-from src.tai_nan_giao_thong.tien_ich import (
+from .lop_co_so import BoLamSach, DuLieuError
+from .tien_ich import (
     chuan_hoa_danh_muc,
     chuan_hoa_ma_dinh_danh,
     chuyen_so_nguyen,
@@ -10,8 +10,28 @@ from src.tai_nan_giao_thong.tien_ich import (
     xu_ly_ma_thieu,
 )
 
-# Danh sách 12 thuộc tính Casualty phục vụ câu hỏi nghiên cứu (Mục 4)
-CASUALTY_12_COLS: list[str] = [
+COT_BAT_BUOC_CASUALTY = [
+    "collision_index",
+    "vehicle_reference",
+    "casualty_reference",
+    "collision_year",
+    "casualty_severity",
+    "age_of_casualty",
+    "age_band_of_casualty",
+    "sex_of_casualty",
+    "car_passenger",
+]
+
+KHOA_CASUALTY = [
+    "collision_index",
+    "casualty_reference",
+]
+
+MA_THIEU_CASUALTY = [
+    -1, "-1.0", "", "NONE", "NA", "NAN", "NULL"
+]
+
+COT_PHAN_TICH_CASUALTY = [
     "collision_index",
     "vehicle_reference",
     "casualty_reference",
@@ -26,21 +46,7 @@ CASUALTY_12_COLS: list[str] = [
     "casualty_injury_based",
 ]
 
-# Các cột tối thiểu bắt buộc phải có khi làm sạch bảng Casualties
-COT_BAT_BUOC_CASUALTY: list[str] = [
-    "collision_index",
-    "vehicle_reference",
-    "casualty_reference",
-    "collision_year",
-    "casualty_severity",
-    "age_of_casualty",
-    "age_band_of_casualty",
-    "sex_of_casualty",
-    "car_passenger",
-]
-
-# Các cột có mã -1 là giá trị thiếu thật sự
-COT_MA_THIEU_CASUALTY: list[str] = [
+COT_MA_THIEU_CASUALTY = [
     "age_of_casualty",
     "age_band_of_casualty",
     "sex_of_casualty",
@@ -48,7 +54,7 @@ COT_MA_THIEU_CASUALTY: list[str] = [
 ]
 
 # Các cột mã phân loại dạng số nguyên trong bảng Casualties
-COT_MA_PHAN_LOAI_INT: list[str] = [
+COT_MA_PHAN_LOAI_INT = [
     "casualty_class",
     "casualty_severity",
     "pedestrian_location",
@@ -61,7 +67,6 @@ COT_MA_PHAN_LOAI_INT: list[str] = [
     "casualty_injury_based",
     "casualty_distance_banding",
     "escooter_flag",
-    "collision_year",
 ]
 
 # Bảng mã mức độ thương tích hợp lệ theo STATS19 (Mục 3)
@@ -72,7 +77,7 @@ BANG_MA_THUONG_TICH: dict[int, str] = {
 }
 
 # Bảng khoảng tuổi hợp lệ tương ứng với age_band_of_casualty (STATS19)
-AGE_BANDS: dict[int, tuple[int, int]] = {
+NHOM_TUOI_CASUALTY: dict[int, tuple[int, int]] = {
     1: (0, 5),
     2: (6, 10),
     3: (11, 15),
@@ -86,161 +91,217 @@ AGE_BANDS: dict[int, tuple[int, int]] = {
     11: (76, 120),
 }
 
+def chuan_hoa_khoa_casualty(
+    df: pd.DataFrame
+) -> pd.DataFrame:
+    """Chuan hoa ma vu tai nan va kiem tra khoa nan nhan, ma phuong tien."""
+    kiem_tra_bang(df, [*KHOA_CASUALTY, "vehicle_reference"])
+    ket_qua = df.copy()
 
-# ==============================================================================
-# MỤC 1 & MỤC 2: CHUẨN HÓA KHÓA THAM CHIẾU, MÃ THIẾU VÀ MÃ PHÂN LOẠI
-# ==============================================================================
+    for cot in ["collision_index", "collision_ref_no"]:
+        if cot in ket_qua.columns:
+            ket_qua[cot] = chuan_hoa_ma_dinh_danh(
+                ket_qua[cot], MA_THIEU_CASUALTY
+            )
 
+    for cot in ["vehicle_reference", "casualty_reference"]:
+        gia_tri = xu_ly_ma_thieu(ket_qua[cot], MA_THIEU_CASUALTY)
+        ket_qua[cot] = chuyen_so_nguyen(gia_tri)
+        if ket_qua[cot].isna().any() or ket_qua[cot].le(0).any():
+            raise DuLieuError(f"{cot} phải là số nguyên dương và không được thiếu")
 
-def chuan_hoa_khoa_casualty(df: pd.DataFrame) -> pd.DataFrame:
-    """Chuẩn hóa và kiểm tra tính hợp lệ của các khóa tham chiếu bảng Casualty."""
-    kiem_tra_bang(df, ["collision_index", "vehicle_reference", "casualty_reference"])
-    df_out = df.copy()
+    kiem_tra_khoa(ket_qua, KHOA_CASUALTY)
+    return ket_qua
 
-    df_out["collision_index"] = chuan_hoa_ma_dinh_danh(df_out["collision_index"], [""])
-    if "collision_ref_no" in df_out.columns:
-        df_out["collision_ref_no"] = chuan_hoa_ma_dinh_danh(
-            df_out["collision_ref_no"], [""]
-        )
+def chuan_hoa_tuoi_casualty(
+    s: pd.Series
+) -> pd.Series:
+    """Chuan hoa tuoi nan nhan va kiem tra khoang tu 0 den 120."""
 
-    df_out["vehicle_reference"] = chuyen_so_nguyen(df_out["vehicle_reference"])
-    df_out["casualty_reference"] = chuyen_so_nguyen(df_out["casualty_reference"])
-
-    # Kiểm tra khóa chính tổ hợp không null và không trùng lặp
-    kiem_tra_khoa(df_out, ["collision_index", "casualty_reference"])
-    return df_out
-
-
-def xu_ly_thieu_casualty(df: pd.DataFrame) -> pd.DataFrame:
-    """Chuyển mã `-1` thành `pd.NA` (kiểu `Int64`) cho các cột thiếu thật sự."""
-    kiem_tra_bang(df, COT_MA_THIEU_CASUALTY)
-    df_out = df.copy()
-
-    for col in COT_MA_THIEU_CASUALTY:
-        s_na = xu_ly_ma_thieu(df_out[col], [-1])
-        df_out[col] = chuyen_so_nguyen(s_na)
-
-    return df_out
+    tuoi = chuyen_so_nguyen(xu_ly_ma_thieu(s, MA_THIEU_CASUALTY))
+    if (tuoi.notna() & ~tuoi.between(0, 120)).any():
+        raise DuLieuError("Tuổi nạn nhân phải nằm trong khoảng 0 đến 120")
+    return tuoi
 
 
 def chuan_hoa_phan_loai_casualty(
     df: pd.DataFrame,
     bang_ma_bo_sung: dict[str, dict[int, str]] | None = None,
 ) -> pd.DataFrame:
-    """Chuẩn hóa kiểu số nguyên cho mã phân loại và ánh xạ danh mục (nếu truyền bảng mã)."""
-    df_out = df.copy()
+    """Chuan hoa ma phan loai va gan nhan theo bang ma neu duoc cung cap."""
+    ket_qua = df.copy()
+    for cot in ["age_band_of_casualty", "sex_of_casualty", "car_passenger"]:
+        if cot in ket_qua.columns:
+            ket_qua[cot] = chuyen_so_nguyen(
+                xu_ly_ma_thieu(ket_qua[cot], MA_THIEU_CASUALTY)
+            )
 
-    for col in COT_MA_PHAN_LOAI_INT:
-        if col in df_out.columns:
-            df_out[col] = chuyen_so_nguyen(df_out[col])
+    for cot in COT_MA_PHAN_LOAI_INT:
+        if cot in ket_qua.columns:
+            ket_qua[cot] = chuyen_so_nguyen(ket_qua[cot])
 
-    if "lsoa_of_casualty" in df_out.columns:
-        df_out["lsoa_of_casualty"] = chuan_hoa_ma_dinh_danh(
-            df_out["lsoa_of_casualty"], [""]
+    if "lsoa_of_casualty" in ket_qua.columns:
+        ket_qua["lsoa_of_casualty"] = chuan_hoa_ma_dinh_danh(
+            ket_qua["lsoa_of_casualty"], [""]
         )
 
     if bang_ma_bo_sung:
-        for col, bang_ma in bang_ma_bo_sung.items():
-            if col in df_out.columns:
-                df_out[col] = chuan_hoa_danh_muc(df_out[col], bang_ma)
+        for cot, bang_ma in bang_ma_bo_sung.items():
+            if cot in ket_qua.columns:
+                ket_qua[cot] = chuan_hoa_danh_muc(ket_qua[cot], bang_ma)
+    return ket_qua
 
-    return df_out
 
-
-def kiem_tra_nhat_quan_casualty(df: pd.DataFrame) -> None:
-    """Kiểm tra tính nhất quán nội bộ của năm và độ tuổi, ném `DuLieuError` nếu sai."""
-    kiem_tra_bang(
-        df,
-        ["collision_index", "collision_year", "age_of_casualty", "age_band_of_casualty"],
-    )
-
-    # 1. Năm trong collision_index phải khớp collision_year
+def kiem_tra_nam_casualty(
+    df: pd.DataFrame
+) -> None:
+    """Kiem tra nam tai nan co du va khop voi bon ky tu dau cua ma vu."""
+    kiem_tra_bang(df, ["collision_index", "collision_year"])
+    nam = df["collision_year"]
     nam_tu_ma = pd.to_numeric(df["collision_index"].str[:4], errors="coerce")
-    if (nam_tu_ma.isna() | (nam_tu_ma != df["collision_year"])).any():
-        raise DuLieuError("Phát hiện `collision_year` không khớp 4 ký tự đầu của `collision_index`.")
-
-    # 2. Tuổi và nhóm tuổi phải thiếu đồng bộ
-    age = df["age_of_casualty"]
-    band = df["age_band_of_casualty"]
-    if not age.isna().equals(band.isna()):
-        raise DuLieuError("`age_of_casualty` và `age_band_of_casualty` không thiếu đồng bộ.")
-
-    # 3. Giá trị tuổi phải nằm đúng khoảng của age_band_of_casualty
-    lower = band.map({k: v[0] for k, v in AGE_BANDS.items()})
-    upper = band.map({k: v[1] for k, v in AGE_BANDS.items()})
-    has_age = age.notna() & band.notna()
-    invalid_age = has_age & ~((age >= lower) & (age <= upper))
-    if invalid_age.any():
-        raise DuLieuError(
-            f"Phát hiện {int(invalid_age.sum())} dòng có `age_of_casualty` không khớp `age_band_of_casualty`."
-        )
+    sai_nam = nam.isna() | nam_tu_ma.isna() | nam_tu_ma.ne(nam)
+    if sai_nam.any():
+        raise DuLieuError(f"Có {sai_nam.sum()} dòng thiếu năm hoặc năm không khớp mã vụ")
 
 
-# ==============================================================================
-# MỤC 3: KIỂM TRA MIỀN GIÁ TRỊ MỨC ĐỘ THƯƠNG TÍCH
-# ==============================================================================
+def kiem_tra_nhom_tuoi_casualty(
+    df: pd.DataFrame
+) -> None:
+    """Kiem tra tuoi va nhom tuoi co khop nhau va cung thieu hay khong."""
+    kiem_tra_bang(df, ["age_of_casualty", "age_band_of_casualty"])
+    tuoi = df["age_of_casualty"]
+    nhom = df["age_band_of_casualty"]
+
+    if not tuoi.isna().equals(nhom.isna()):
+        raise DuLieuError("Thiếu tuổi hoặc nhóm tuổi")
+    if (nhom.notna() & ~nhom.isin(NHOM_TUOI_CASUALTY.keys())).any():
+        raise DuLieuError("Mã nhóm tuổi không hợp lệ")
+
+    can_duoi = nhom.map({ma: khoang[0] for ma, khoang in NHOM_TUOI_CASUALTY.items()})
+    can_tren = nhom.map({ma: khoang[1] for ma, khoang in NHOM_TUOI_CASUALTY.items()})
+    sai_tuoi = tuoi.notna() & ~tuoi.between(can_duoi, can_tren)
+    if sai_tuoi.any():
+        raise DuLieuError(f"Có {sai_tuoi.sum()} dòng có tuổi không khớp nhóm tuổi")
 
 
 def kiem_tra_mien_thuong_tich_casualty(
     df: pd.DataFrame,
     chuyen_category: bool = False,
 ) -> pd.DataFrame:
-    """Kiểm tra miền giá trị `casualty_severity` chỉ nhận `{1, 2, 3}` và không thiếu.
-
-    Sử dụng `chuan_hoa_danh_muc` từ `tien_ich` để xác thực miền giá trị;
-    ném `DuLieuError` nếu có giá trị thiếu hoặc nằm ngoài `{1, 2, 3}`.
-    """
+    """Kiem tra ma thuong tich 1, 2, 3 va tuy chon chuyen ma thanh nhan."""
     kiem_tra_bang(df, ["casualty_severity"])
-    df_out = df.copy()
-
-    if df_out["casualty_severity"].isna().any():
-        raise DuLieuError("Cột `casualty_severity` không được chứa giá trị thiếu.")
-
-    severity_int = chuyen_so_nguyen(df_out["casualty_severity"])
-    # Dùng chuan_hoa_danh_muc để kiểm tra chặt chẽ mọi giá trị đều nằm trong {1, 2, 3}
-    severity_cat = chuan_hoa_danh_muc(severity_int, BANG_MA_THUONG_TICH)
-
-    if chuyen_category:
-        df_out["casualty_severity"] = severity_cat
-    else:
-        df_out["casualty_severity"] = severity_int
-
-    return df_out
+    ket_qua = df.copy()
+    ma = chuyen_so_nguyen(ket_qua["casualty_severity"])
+    if ma.isna().any():
+        raise DuLieuError("Mức độ thương tích không được thiếu")
+    nhan = chuan_hoa_danh_muc(ma, BANG_MA_THUONG_TICH)
+    ket_qua["casualty_severity"] = nhan if chuyen_category else ma
+    return ket_qua
 
 
-# ==============================================================================
-# MỤC 4: LỰA CHỌN 12 THUỘC TÍNH CASUALTY
-# ==============================================================================
+def lam_sach_casualty(
+    df: pd.DataFrame
+) -> pd.DataFrame:
+    """Lam sach bang nan nhan va giu nguyen cac cot dau vao."""
+
+    # 1. Kiểm tra các cột bắt buộc
+    kiem_tra_bang(df, COT_BAT_BUOC_CASUALTY)
+
+    # 2. Chuẩn hóa và kiểm tra khóa
+    ket_qua = chuan_hoa_khoa_casualty(df)
+
+    # 3. Chuẩn hóa tuổi nạn nhân
+    ket_qua["age_of_casualty"] = chuan_hoa_tuoi_casualty(
+        ket_qua["age_of_casualty"]
+    )
+
+    # 4. Chuẩn hóa mã phân loại và kiểm tra nhóm tuổi
+    ket_qua = chuan_hoa_phan_loai_casualty(ket_qua)
+    kiem_tra_nhom_tuoi_casualty(ket_qua)
+
+    # 5. Kiểm tra mức độ thương tích
+    ket_qua = kiem_tra_mien_thuong_tich_casualty(ket_qua)
+
+    # 6. Chuẩn hóa và kiểm tra năm tai nạn
+    ket_qua["collision_year"] = chuyen_so_nguyen(
+        xu_ly_ma_thieu(ket_qua["collision_year"], MA_THIEU_CASUALTY)
+    )
+    kiem_tra_nam_casualty(ket_qua)
+
+    return ket_qua
 
 
-def chon_12_thuoc_tinh_casualty(df: pd.DataFrame) -> pd.DataFrame:
-    """Lựa chọn đúng 12 thuộc tính Casualty phục vụ câu hỏi nghiên cứu."""
-    kiem_tra_bang(df, CASUALTY_12_COLS)
-    return df[CASUALTY_12_COLS].copy()
+def chon_thuoc_tinh_casualty(
+    df: pd.DataFrame
+) -> pd.DataFrame:
+    """Chon 12 thuoc tinh phuc vu nghien cuu."""
+
+    kiem_tra_bang(df, COT_PHAN_TICH_CASUALTY)
+    return df[COT_PHAN_TICH_CASUALTY].copy()
 
 
-# ==============================================================================
-# HÀM TỔNG HỢP QUY TRÌNH LÀM SẠCH CASUALTY
-# ==============================================================================
+class BoLamSachCasualty(BoLamSach):
+    """Bo lam sach du lieu nan nhan."""
 
+    def lam_sach(
+        self,
+        df: pd.DataFrame
+    ) -> pd.DataFrame:
+        """Tra ve bang nan nhan da lam sach."""
+
+        return lam_sach_casualty(df)
+
+
+# Giữ tương thích với notebook, ghep_bang.py và các test hiện tại.
+CASUALTY_12_COLS = COT_PHAN_TICH_CASUALTY
+AGE_BANDS = NHOM_TUOI_CASUALTY
+chon_12_thuoc_tinh_casualty = chon_thuoc_tinh_casualty
+chon_thuoc_tinh_casualties = chon_thuoc_tinh_casualty
+BoLamSachCasualties = BoLamSachCasualty
+
+
+def kiem_tra_nhat_quan_casualty(
+    df: pd.DataFrame
+) -> None:
+    """Kiem tra nam tai nan va nhom tuoi nan nhan."""
+
+    kiem_tra_nam_casualty(df)
+    kiem_tra_nhom_tuoi_casualty(df)
+
+
+def xu_ly_thieu_casualty(
+    df: pd.DataFrame
+) -> pd.DataFrame:
+    """Chuyen ma thieu thanh pd.NA va chuan hoa bon cot ve kieu Int64."""
+    kiem_tra_bang(df, COT_MA_THIEU_CASUALTY)
+    ket_qua = df.copy()
+    for cot in COT_MA_THIEU_CASUALTY:
+        gia_tri = xu_ly_ma_thieu(ket_qua[cot], MA_THIEU_CASUALTY)
+        ket_qua[cot] = chuyen_so_nguyen(gia_tri)
+    return ket_qua
 
 def lam_sach_casualties(
     df_raw: pd.DataFrame,
     return_selected: bool = False,
     chuyen_category_severity: bool = False,
 ) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame]:
-    """Chạy toàn bộ quy trình làm sạch và chuẩn hóa bảng Casualties."""
-    kiem_tra_bang(df_raw, COT_BAT_BUOC_CASUALTY)
+    """Lam sach va chuan hoa bang Casualties.
 
-    df_clean = chuan_hoa_khoa_casualty(df_raw)
-    df_clean = xu_ly_thieu_casualty(df_clean)
-    df_clean = chuan_hoa_phan_loai_casualty(df_clean)
-    df_clean = kiem_tra_mien_thuong_tich_casualty(
-        df_clean, chuyen_category=chuyen_category_severity
-    )
-    kiem_tra_nhat_quan_casualty(df_clean)
+    Tham so:
+        df_raw: Bang nan nhan dau vao.
+        return_selected: Tra them bang gom 12 cot phuc vu nghien cuu.
+        chuyen_category_severity: Chuyen ma thuong tich thanh nhan phan loai.
 
+    Tra ve:
+        Bang da lam sach hoac cap bang day du va bang nghien cuu.
+
+    Ngoai le:
+        DuLieuError: Khi bang rong, thieu cot hoac du lieu khong hop le.
+    """
+
+    ket_qua = lam_sach_casualty(df_raw)
+    if chuyen_category_severity:
+        ket_qua = kiem_tra_mien_thuong_tich_casualty(ket_qua, chuyen_category=True)
     if return_selected:
-        return df_clean, chon_12_thuoc_tinh_casualty(df_clean)
-
-    return df_clean
+        return ket_qua, chon_thuoc_tinh_casualty(ket_qua)
+    return ket_qua
