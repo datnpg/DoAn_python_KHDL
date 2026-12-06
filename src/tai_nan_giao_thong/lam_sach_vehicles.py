@@ -206,3 +206,4 @@ class BoLamSachVehicle(BoLamSach):
     ) -> pd.DataFrame:
 
         return lam_sach_vehicle(df)
+
