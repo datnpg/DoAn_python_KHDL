@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.tai_nan_giao_thong.lam_sach_casualty import (
+from src.tai_nan_giao_thong.lam_sach_casualties import (
     CASUALTY_12_COLS,
     COT_MA_THIEU_CASUALTY,
     chon_12_thuoc_tinh_casualty,
