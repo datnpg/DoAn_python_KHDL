@@ -280,6 +280,33 @@ def test_chuan_hoa_tuoi_khong_doi_du_lieu_goc():
         ban_sao
     )
 
+def test_lam_sach_tuoi_xe_bat_hop_ly(df_vehicle):
+    """Tuổi xe bằng 2023 phải được chuyển thành pd.NA."""
+
+    df_vehicle["age_of_vehicle"] = 2023
+
+    ket_qua = lam_sach_vehicle(df_vehicle)
+
+    assert ket_qua["age_of_vehicle"].isna().all()
+
+@pytest.mark.parametrize("tuoi", [0, 1, 5, 10, 20, 50])
+def test_lam_sach_bao_toan_tuoi_xe_hop_le(df_vehicle, tuoi):
+    """Các giá trị tuổi xe hợp lệ phải được giữ nguyên (tính cả tuoi = 0)"""
+
+    df_vehicle["age_of_vehicle"] = tuoi
+
+    ket_qua = lam_sach_vehicle(df_vehicle)
+
+    assert ket_qua["age_of_vehicle"].eq(tuoi).all()
+
+def test_kieu_du_lieu_tuoi_xe_sau_xu_ly(df_vehicle):
+    """Tuổi xe vẫn có kiểu Int64 sau khi xử lý."""
+
+    df_vehicle["age_of_vehicle"] = 2023
+
+    ket_qua = lam_sach_vehicle(df_vehicle)
+
+    assert str(ket_qua["age_of_vehicle"].dtype) == "Int64"
 
 # ==================================================
 # 3. KIEM TRA MA PHAN LOAI
