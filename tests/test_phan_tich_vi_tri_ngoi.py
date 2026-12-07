@@ -6,7 +6,7 @@ import pytest
 
 """========== Test phan tich ty le tu vong hoac thuong tich nghiem trong (KSI) theo vi tri ngoi =========="""
 from src.tai_nan_giao_thong.lop_co_so import DuLieuError
-from src.tai_nan_giao_thong.phan_tich import phan_tich_vi_tri_ngoi
+from src.tai_nan_giao_thong.phan_tich_vi_tri_ngoi import phan_tich_vi_tri_ngoi
 
 
 def tao_mau():
