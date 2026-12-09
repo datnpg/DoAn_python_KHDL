@@ -1,0 +1,254 @@
+
+"""Kiem thu lop doc cau hinh cua do an."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from src.tai_nan_giao_thong.cau_hinh import CauHinh
+from src.tai_nan_giao_thong.lop_co_so import DuLieuError
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+# ==========================================
+# 1. DU LIEU KIEM THU
+# ==========================================
+
+@pytest.fixture
+def du_lieu_mau() -> dict:
+    """Doc cau hinh goc de tao cac truong hop kiem thu."""
+    with (ROOT / "cau_hinh.yaml").open(
+        "r", encoding="utf-8"
+    ) as tep:
+        return yaml.safe_load(tep)
+
+
+def ghi_cau_hinh(
+    tmp_path: Path,
+    du_lieu: dict
+) -> Path:
+    """Ghi cau hinh mau vao tep tam."""
+    tep = tmp_path / "cau_hinh.yaml"
+
+    tep.write_text(
+        yaml.safe_dump(du_lieu, allow_unicode=True),
+        encoding="utf-8"
+    )
+
+    return tep
+
+
+# ==========================================
+# 2. KIEM TRA DOC CAU HINH
+# ==========================================
+
+def test_cau_hinh_mac_dinh(du_lieu_mau: dict) -> None:
+    """Kiem tra doc duoc cau hinh mac dinh."""
+    c = CauHinh()
+
+    assert c.seed == du_lieu_mau["seed"]
+
+    assert c.lay("phan_tich.so_mau_toi_thieu") == (
+        du_lieu_mau["phan_tich"]["so_mau_toi_thieu"]
+    )
+
+
+def test_cau_hinh_doc_tep_khac(
+    tmp_path: Path,
+    du_lieu_mau: dict
+) -> None:
+    """Kiem tra doc tham so tu tep tuy chon."""
+    du_lieu_mau["seed"] = 123
+    du_lieu_mau["phan_tich"]["so_mau_toi_thieu"] = 50
+
+    c = CauHinh(
+        ghi_cau_hinh(tmp_path, du_lieu_mau)
+    )
+
+    assert c.seed == 123
+    assert c.lay("phan_tich.so_mau_toi_thieu") == 50
+
+
+def test_cau_hinh_duong_dan(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Kiem tra duong dan khong phu thuoc thu muc dang chay."""
+    monkeypatch.chdir(tmp_path)
+
+    c = CauHinh()
+
+    mong_doi = (
+        ROOT / c.lay("duong_dan.bang_gop")
+    ).resolve()
+
+    assert c.duong_dan("bang_gop") == mong_doi
+
+
+def test_cau_hinh_khong_thay_doi_du_lieu() -> None:
+    """Kiem tra gia tri tra ve khong sua cau hinh noi bo."""
+    c = CauHinh()
+
+    ban_dau = c.lay("nap.vehicles.cot")
+    ban_sao = c.lay("nap.vehicles.cot")
+
+    ban_sao.clear()
+
+    assert c.lay("nap.vehicles.cot") == ban_dau
+
+
+# ==========================================
+# 3. KIEM TRA TEP YAML
+# ==========================================
+
+def test_cau_hinh_tep_khong_ton_tai(
+    tmp_path: Path
+) -> None:
+    """Kiem tra ngoai le khi tep khong ton tai."""
+    with pytest.raises(DuLieuError):
+        CauHinh(tmp_path / "khong_ton_tai.yaml")
+
+
+@pytest.mark.parametrize(
+    "noi_dung",
+    ["", "phan_tich: [", "- 1\n- 2"]
+)
+def test_cau_hinh_yaml_khong_hop_le(
+    tmp_path: Path,
+    noi_dung: str
+) -> None:
+    """Kiem tra tep rong, sai cu phap hoac sai cau truc."""
+    tep = tmp_path / "cau_hinh.yaml"
+
+    tep.write_text(
+        noi_dung,
+        encoding="utf-8"
+    )
+
+    with pytest.raises(DuLieuError):
+        CauHinh(tep)
+
+
+def test_cau_hinh_thieu_muc(
+    tmp_path: Path,
+    du_lieu_mau: dict
+) -> None:
+    """Kiem tra cau hinh thieu muc bat buoc."""
+    del du_lieu_mau["phan_tich"]
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+
+def test_cau_hinh_lay_khoa_khong_ton_tai() -> None:
+    """Kiem tra truy cap khoa khong ton tai."""
+    c = CauHinh()
+
+    with pytest.raises(DuLieuError):
+        c.lay("phan_tich.khoa_khong_ton_tai")
+
+
+# ==========================================
+# 4. KIEM TRA GIA TRI CAU HINH
+# ==========================================
+
+@pytest.mark.parametrize(
+    "seed", [-1, 1.5, "42", True]
+)
+def test_cau_hinh_seed_khong_hop_le(
+    tmp_path: Path,
+    du_lieu_mau: dict,
+    seed: object
+) -> None:
+    """Kiem tra seed am hoac khong phai so nguyen."""
+    du_lieu_mau["seed"] = seed
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+
+@pytest.mark.parametrize(
+    "nguong", [0, -1, 2.5, "30", True]
+)
+def test_cau_hinh_nguong_khong_hop_le(
+    tmp_path: Path,
+    du_lieu_mau: dict,
+    nguong: object
+) -> None:
+    """Kiem tra nguong phan tich khong hop le."""
+    du_lieu_mau["phan_tich"]["so_mau_toi_thieu"] = nguong
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+
+def test_cau_hinh_khoang_nam_khong_hop_le(
+    tmp_path: Path,
+    du_lieu_mau: dict
+) -> None:
+    """Kiem tra nam bat dau lon hon nam ket thuc."""
+    phan_tich = du_lieu_mau["phan_tich"]
+
+    phan_tich["nam_bat_dau"] = (
+        phan_tich["nam_ket_thuc"] + 1
+    )
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+
+@pytest.mark.parametrize(
+    "duong_dan",
+    ["", "/tmp/bang.csv", "C:/data/bang.csv", "../bang.csv"]
+)
+def test_cau_hinh_duong_dan_khong_hop_le(
+    tmp_path: Path,
+    du_lieu_mau: dict,
+    duong_dan: str
+) -> None:
+    """Kiem tra duong dan rong, tuyet doi hoac ngoai du an."""
+    du_lieu_mau["duong_dan"]["bang_gop"] = duong_dan
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+
+@pytest.mark.parametrize(
+    "cot",
+    [[], ["collision_index", "collision_index"]]
+)
+def test_cau_hinh_cot_nap_khong_hop_le(
+    tmp_path: Path,
+    du_lieu_mau: dict,
+    cot: list[str]
+) -> None:
+    """Kiem tra danh sach cot nap rong hoac trung nhau."""
+    du_lieu_mau["nap"]["vehicles"]["cot"] = cot
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+
+def test_cau_hinh_tham_so_ghep_bang(
+    tmp_path: Path,
+    du_lieu_mau: dict
+) -> None:
+    """Kiem tra kieu ghep bang khong duoc ho tro."""
+    du_lieu_mau["ghep_bang"]["how"] = "outer"
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+
+def test_cau_hinh_dpi_khong_hop_le(
+    tmp_path: Path,
+    du_lieu_mau: dict
+) -> None:
+    """Kiem tra do phan giai bieu do khong hop le."""
+    du_lieu_mau["bieu_do"]["dpi"] = 0
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))

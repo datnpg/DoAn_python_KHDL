@@ -1,4 +1,8 @@
+from typing import Any
+
 import pandas as pd
+
+from .cau_hinh import CauHinh
 
 from .lop_co_so import BoLamSach, DuLieuError
 
@@ -10,47 +14,46 @@ from .tien_ich import (
     kiem_tra_khoa,
 )
 
-COT_BAT_BUOC_VEHICLE = [
-    "collision_index",
-    "vehicle_reference",
-    "age_of_vehicle",
-    "vehicle_type",
-    "first_point_of_impact",
-    "age_of_driver",
-    "collision_year"
-]
+# Cac ten hang cu van duoc ho tro cho notebook va test.
+_CAU_HINH_CU = {
+    "COT_BAT_BUOC_VEHICLE": "lam_sach.vehicles.cot_bat_buoc",
+    "KHOA_VEHICLE": "lam_sach.vehicles.khoa",
+    "MA_THIEU_VEHICLE": "lam_sach.ma_thieu_chung"
+}
 
-KHOA_VEHICLE = [
-    "collision_index",
-    "vehicle_reference"
-]
 
-MA_THIEU_VEHICLE = [
-    -1, "-1.0", "", "NONE", "NA", "NAN", "NULL"
-]
+def __getattr__(ten: str) -> Any:
+    """Doc gia tri tu YAML khi ma cu truy cap ten hang."""
+    if ten not in _CAU_HINH_CU:
+        raise AttributeError(ten)
+    gia_tri = CauHinh().lay(_CAU_HINH_CU[ten])
+    return gia_tri
+
 
 def chuan_hoa_khoa_vehicle(
-    df: pd.DataFrame
+    df: pd.DataFrame,
+    *, cau_hinh: CauHinh | None = None
 ) -> pd.DataFrame:
     """Chuẩn hóa và kiểm tra khóa chính bảng Vehicle."""
+    c = cau_hinh if cau_hinh is not None else CauHinh()
 
-    kiem_tra_bang(df, KHOA_VEHICLE)
+    kiem_tra_bang(df, c.lay("lam_sach.vehicles.khoa"))
 
     ket_qua = df.copy()
 
     ket_qua["collision_index"] = chuan_hoa_ma_dinh_danh(
         ket_qua["collision_index"],
-        MA_THIEU_VEHICLE
+        c.lay("lam_sach.ma_thieu_chung")
     )
 
     ket_qua["vehicle_reference"] = chuyen_so_nguyen(
         xu_ly_ma_thieu(
             ket_qua["vehicle_reference"],
-            MA_THIEU_VEHICLE
+            c.lay("lam_sach.ma_thieu_chung")
         )
     )
 
-    kiem_tra_khoa(ket_qua, KHOA_VEHICLE)
+    kiem_tra_khoa(ket_qua, c.lay("lam_sach.vehicles.khoa"))
 
     if (ket_qua["vehicle_reference"] <= 0).any():
         raise DuLieuError(
@@ -60,18 +63,20 @@ def chuan_hoa_khoa_vehicle(
     return ket_qua
 
 def chuan_hoa_tuoi_vehicle(
-    s: pd.Series
+    s: pd.Series,
+    *, cau_hinh: CauHinh | None = None
 ) -> pd.Series:
     """Chuẩn hóa tuổi phương tiện hoặc người lái."""
+    c = cau_hinh if cau_hinh is not None else CauHinh()
 
     ket_qua = xu_ly_ma_thieu(
         s,
-        MA_THIEU_VEHICLE
+        c.lay("lam_sach.ma_thieu_chung")
     )
 
     ket_qua = chuyen_so_nguyen(ket_qua)
 
-    if (ket_qua < 0).any():
+    if (ket_qua < c.lay("lam_sach.vehicles.tuoi_toi_thieu")).any():
         raise DuLieuError(
             f"Cột {s.name}: tồn tại tuổi âm"
         )
@@ -79,14 +84,13 @@ def chuan_hoa_tuoi_vehicle(
     return ket_qua
 
 def chuan_hoa_phan_loai_vehicle(
-    df: pd.DataFrame
+    df: pd.DataFrame,
+    *, cau_hinh: CauHinh | None = None
 ) -> pd.DataFrame:
     """Chuẩn hóa mã phân loại phương tiện."""
+    c = cau_hinh if cau_hinh is not None else CauHinh()
 
-    cac_cot = [
-        "vehicle_type",
-        "first_point_of_impact"
-    ]
+    cac_cot = c.lay("lam_sach.vehicles.cot_ma_phan_loai")
 
     kiem_tra_bang(df, cac_cot)
 
@@ -96,7 +100,7 @@ def chuan_hoa_phan_loai_vehicle(
         ket_qua[cot] = chuyen_so_nguyen(
             xu_ly_ma_thieu(
                 ket_qua[cot],
-                MA_THIEU_VEHICLE
+                c.lay("lam_sach.ma_thieu_chung")
             )
         )
 
@@ -132,7 +136,8 @@ def kiem_tra_nam_vehicle(
         )
 
 def lam_sach_vehicle(
-    df: pd.DataFrame
+    df: pd.DataFrame,
+    *, cau_hinh: CauHinh | None = None
 ) -> pd.DataFrame:
     """Làm sạch và chuẩn hóa bảng Vehicle.
 
@@ -146,43 +151,41 @@ def lam_sach_vehicle(
     Ngoai le:
         DuLieuError: Khi dữ liệu không hợp lệ.
     """
+    c = cau_hinh if cau_hinh is not None else CauHinh()
 
     # 1. Kiểm tra cấu trúc bảng
     kiem_tra_bang(
         df,
-        COT_BAT_BUOC_VEHICLE
+        c.lay("lam_sach.vehicles.cot_bat_buoc")
     )
 
     # 2. Chuẩn hóa và kiểm tra khóa chính
-    ket_qua = chuan_hoa_khoa_vehicle(df)
+    ket_qua = chuan_hoa_khoa_vehicle(df, cau_hinh=c)
 
     # 3. Chuẩn hóa tuổi phương tiện
-    """Trong dữ liệu Vehicle, có 26 bản ghi có age_of_vehicle = 2023"""
     ket_qua["age_of_vehicle"] = chuan_hoa_tuoi_vehicle(
-        ket_qua["age_of_vehicle"]
+        ket_qua["age_of_vehicle"], cau_hinh=c
     )
 
     # Xử lý giá trị tuổi phương tiện bất hợp lý
     ket_qua["age_of_vehicle"] = xu_ly_ma_thieu(
         ket_qua["age_of_vehicle"],
-        [2023]
+        c.lay("lam_sach.vehicles.tuoi_xe_bat_thuong")
     )
 
     # 4. Chuẩn hóa tuổi người lái
     ket_qua["age_of_driver"] = chuan_hoa_tuoi_vehicle(
-        ket_qua["age_of_driver"]
+        ket_qua["age_of_driver"], cau_hinh=c
     )
 
     # 5. Chuẩn hóa mã phân loại
-    ket_qua = chuan_hoa_phan_loai_vehicle(
-        ket_qua
-    )
+    ket_qua = chuan_hoa_phan_loai_vehicle(ket_qua, cau_hinh=c)
 
     # 6. Chuẩn hóa năm tai nạn
     ket_qua["collision_year"] = chuyen_so_nguyen(
         xu_ly_ma_thieu(
             ket_qua["collision_year"],
-            MA_THIEU_VEHICLE
+            c.lay("lam_sach.ma_thieu_chung")
         )
     )
 
@@ -193,24 +196,27 @@ def lam_sach_vehicle(
     return ket_qua
 
 def chon_thuoc_tinh_vehicle(
-    df: pd.DataFrame
+    df: pd.DataFrame,
+    *, cau_hinh: CauHinh | None = None
 ) -> pd.DataFrame:
     """Lựa chọn 7 thuộc tính phục vụ nghiên cứu."""
+    c = cau_hinh if cau_hinh is not None else CauHinh()
 
     kiem_tra_bang(
         df,
-        COT_BAT_BUOC_VEHICLE
+        c.lay("lam_sach.vehicles.cot_phan_tich")
     )
 
-    return df[COT_BAT_BUOC_VEHICLE].copy()
+    return df[c.lay("lam_sach.vehicles.cot_phan_tich")].copy()
 
 class BoLamSachVehicle(BoLamSach):
     """Bộ làm sạch dữ liệu Vehicle."""
 
-    def lam_sach(
-        self,
-        df: pd.DataFrame
-    ) -> pd.DataFrame:
+    def __init__(self, cau_hinh: CauHinh | None = None) -> None:
+        """Nhan cau hinh chung cua bo lam sach."""
+        self._cau_hinh = cau_hinh if cau_hinh is not None else CauHinh()
 
-        return lam_sach_vehicle(df)
+    def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Lam sach bang theo cau hinh da duoc cung cap."""
+        return lam_sach_vehicle(df, cau_hinh=self._cau_hinh)
 
