@@ -1,116 +1,138 @@
 """Phân tích tỷ lệ KSI theo nhóm tuổi nạn nhân."""
-
 import numpy as np
 import pandas as pd
-
+from .cau_hinh import CauHinh
 from .lop_co_so import DuLieuError
 from .tien_ich import kiem_tra_bang, kiem_tra_khoa
 
 COT_KHOA = ["collision_index", "casualty_reference"]
-COT_CAN_THIET = [
-    *COT_KHOA, "age_of_casualty", "age_band_of_casualty",
-    "casualty_severity", "casualty_class", "speed_limit", "collision_year",
-]
-COT_BOI_CANH = ["casualty_class", "speed_limit", "collision_year"]
+COT_TUOI = ["age_of_casualty", "age_band_of_casualty", "casualty_severity"]
 COT_BO_SUNG = [
     "casualty_type", "sex_of_casualty", "vehicle_type", "road_type",
     "first_road_class", "light_conditions", "weather_conditions",
     "road_surface_conditions", "urban_or_rural_area",
     "casualty_injury_based", "collision_injury_based", "police_force",
 ]
-
-KHOANG_TUOI = {
-    1: (0, 5), 2: (6, 10), 3: (11, 15), 4: (16, 20),
-    5: (21, 25), 6: (26, 35), 7: (36, 45), 8: (46, 55),
-    9: (56, 65), 10: (66, 75), 11: (76, 120),
-}
-NHAN_NHOM_TUOI = {
-    1: "0–5", 2: "6–10", 3: "11–15", 4: "16–20", 5: "21–25",
-    6: "26–35", 7: "36–45", 8: "46–55", 9: "56–65",
-    10: "66–75", 11: "76+",
-}
-GOP_NHOM_TUOI = {
-    1: "0–15", 2: "0–15", 3: "0–15", 4: "16–25", 5: "16–25",
-    6: "26–45", 7: "26–45", 8: "46–65", 9: "46–65",
-    10: "66+", 11: "66+",
-}
-NHOM_TUOI = ["0–15", "16–25", "26–45", "46–65", "66+"]
-NHOM_THAM_CHIEU = "26–45"
-NGUONG_NHAY_CAM = (1, 5, 10, 20, 30, 50)
+KHOA_TUOI = "phan_tich.tuoi_nan_nhan"
+KHOA_CASUALTIES = "lam_sach.casualties"
+MA_THUONG_TICH = [1, 2, 3]
 
 
-def chuan_bi_mau_do_tuoi(df: pd.DataFrame) -> pd.DataFrame:
-    """Chọn nạn nhân có tuổi, mức thương tích và năm nghiên cứu hợp lệ."""
-    kiem_tra_bang(df, COT_CAN_THIET)
+def _cot_can_thiet(cot_boi_canh):
+    return list(dict.fromkeys([*COT_KHOA, *COT_TUOI, *cot_boi_canh, "collision_year"]))
+
+
+# Duy trì các tên hằng cũ mà notebook hoặc module khác có thể import.
+_TEN_CAU_HINH = {
+    "COT_BOI_CANH": "cot_boi_canh",
+    "NHOM_TUOI": "nhom_tuoi",
+    "NHOM_THAM_CHIEU": "nhom_tham_chieu",
+    "NHAN_NHOM_TUOI": "nhan_nhom_tuoi",
+    "GOP_NHOM_TUOI": "gop_nhom_tuoi",
+    "NGUONG_NHAY_CAM": "nguong_do_nhay",
+}
+
+
+def __getattr__(ten):
+    if ten == "COT_CAN_THIET":
+        return _cot_can_thiet(CauHinh().lay(f"{KHOA_TUOI}.cot_boi_canh"))
+    if ten == "KHOANG_TUOI":
+        return {k: tuple(v) for k, v in CauHinh().lay(f"{KHOA_CASUALTIES}.nhom_tuoi").items()}
+    if ten in _TEN_CAU_HINH:
+        gia_tri = CauHinh().lay(f"{KHOA_TUOI}.{_TEN_CAU_HINH[ten]}")
+        return tuple(gia_tri) if ten == "NGUONG_NHAY_CAM" else gia_tri
+    raise AttributeError(ten)
+
+
+def _ma_ksi(c):
+    ma = c.lay("phan_tich.ma_ksi")
+    if (not isinstance(ma, list) or not ma
+            or any(type(x) is not int or x not in MA_THUONG_TICH for x in ma)
+            or len(ma) != len(set(ma))):
+        raise DuLieuError("phan_tich.ma_ksi không hợp lệ.")
+    return ma
+
+
+def chuan_bi_mau_do_tuoi(
+    df: pd.DataFrame, *, cau_hinh: CauHinh | None = None,
+) -> pd.DataFrame:
+    """Lọc mẫu hợp lệ, tạo biến KSI và gộp nhóm tuổi theo YAML."""
+    c = CauHinh() if cau_hinh is None else cau_hinh
+    cfg = c.lay(KHOA_TUOI)
+    tuoi_cfg = c.lay(KHOA_CASUALTIES)
+    khoang_tuoi = tuoi_cfg["nhom_tuoi"]
+    nam_dau, nam_cuoi = (c.lay(f"phan_tich.{k}") for k in ("nam_bat_dau", "nam_ket_thuc"))
+    ma_ksi = _ma_ksi(c)
+    if set(cfg["cot_boi_canh"]) & {*COT_KHOA, "is_ksi", "nhom_tuoi"}:
+        raise DuLieuError("Biến bối cảnh không được là khóa hoặc biến kết quả.")
+
+    cot_can = _cot_can_thiet(cfg["cot_boi_canh"])
+    kiem_tra_bang(df, cot_can)
     kiem_tra_khoa(df, COT_KHOA)
-
-    cot_giu = COT_CAN_THIET + [cot for cot in COT_BO_SUNG if cot in df.columns]
+    cot_giu = cot_can + [x for x in COT_BO_SUNG if x in df and x not in cot_can]
     mau = df[cot_giu].copy()
-    cot_so = [
-        "age_of_casualty", "age_band_of_casualty", "casualty_severity",
-        "casualty_class", "speed_limit", "collision_year",
-    ]
+    cot_so = [x for x in cot_can if x not in COT_KHOA]
     mau[cot_so] = mau[cot_so].apply(pd.to_numeric, errors="coerce")
 
     tuoi, ma_nhom = mau["age_of_casualty"], mau["age_band_of_casualty"]
-    duoi = ma_nhom.map({k: v[0] for k, v in KHOANG_TUOI.items()})
-    tren = ma_nhom.map({k: v[1] for k, v in KHOANG_TUOI.items()})
+    duoi = ma_nhom.map({k: v[0] for k, v in khoang_tuoi.items()})
+    tren = ma_nhom.map({k: v[1] for k, v in khoang_tuoi.items()})
     hop_le = (
-        tuoi.between(0, 120) & tuoi.mod(1).eq(0)
-        & ma_nhom.isin(KHOANG_TUOI) & tuoi.ge(duoi) & tuoi.le(tren)
+        tuoi.between(tuoi_cfg["tuoi_toi_thieu"], tuoi_cfg["tuoi_toi_da"]) & tuoi.mod(1).eq(0)
+        & ma_nhom.isin(khoang_tuoi) & tuoi.ge(duoi) & tuoi.le(tren)
+        & mau["casualty_severity"].isin(MA_THUONG_TICH)
+        & mau["collision_year"].isin(range(nam_dau, nam_cuoi + 1))
     ).fillna(False)
-    mask = hop_le & mau["casualty_severity"].isin([1, 2, 3])
-    mask &= mau["collision_year"].isin(range(2021, 2026))
-    mau = mau.loc[mask].copy()
+    mau = mau.loc[hop_le].copy()
     if mau.empty:
         raise DuLieuError("Không có nạn nhân thỏa mãn tiêu chí nghiên cứu.")
 
-    mau["is_ksi"] = mau["casualty_severity"].isin([1, 2]).astype("int8")
+    mau["is_ksi"] = mau["casualty_severity"].isin(ma_ksi).astype("int8")
     mau["nhom_tuoi"] = pd.Categorical(
-        mau["age_band_of_casualty"].map(GOP_NHOM_TUOI),
-        categories=NHOM_TUOI, ordered=True,
+        mau["age_band_of_casualty"].map(cfg["gop_nhom_tuoi"]),
+        categories=cfg["nhom_tuoi"], ordered=True,
     )
     return mau
 
 
-def _lap_bang_n(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def _lap_bang_n(df, cot_boi_canh, nhom_tuoi):
     """Đếm nạn nhân và KSI theo tổ hợp bối cảnh × nhóm tuổi."""
-    mau = df.dropna(subset=COT_BOI_CANH)
+    mau = df.dropna(subset=cot_boi_canh)
     if mau.empty:
         raise DuLieuError("Không có quan sát đủ thông tin bối cảnh để phân tầng.")
-    dem = (
-        mau.groupby(COT_BOI_CANH + ["nhom_tuoi"], observed=True)["is_ksi"]
-        .agg(so_nan_nhan="size", so_ksi="sum").reset_index()
-    )
-    bang_n = dem.pivot(index=COT_BOI_CANH, columns="nhom_tuoi", values="so_nan_nhan")
-    bang_ksi = dem.pivot(index=COT_BOI_CANH, columns="nhom_tuoi", values="so_ksi")
-    bang_n = bang_n.reindex(columns=NHOM_TUOI, fill_value=0).fillna(0).astype(int)
-    bang_ksi = bang_ksi.reindex(index=bang_n.index, columns=NHOM_TUOI, fill_value=0).fillna(0).astype(int)
+    nhom = mau.groupby(cot_boi_canh + ["nhom_tuoi"], observed=True)["is_ksi"]
+    dem = nhom.agg(so_nan_nhan="size", so_ksi="sum").reset_index()
+    bang = dem.pivot(index=cot_boi_canh, columns="nhom_tuoi")
+    bang_n, bang_ksi = (bang[k].reindex(columns=nhom_tuoi).fillna(0).astype(int)
+                       for k in ("so_nan_nhan", "so_ksi"))
     return mau, bang_n, bang_ksi
 
 
 def _chuan_hoa(
-    df_mau: pd.DataFrame, df_boi_canh: pd.DataFrame,
-    bang_n: pd.DataFrame, bang_ksi: pd.DataFrame, nguong: int,
+    df_mau, df_boi_canh, bang_n, bang_ksi, nguong, cfg,
 ) -> dict:
     """Tính tỷ lệ KSI thô và chuẩn hóa trên cùng các tầng đủ mẫu."""
+    cot_boi_canh, nhom_tuoi, nhom_tham_chieu = (
+        cfg[k] for k in ("cot_boi_canh", "nhom_tuoi", "nhom_tham_chieu")
+    )
     giu = bang_n.ge(nguong).all(axis=1)
     if not giu.any():
-        raise DuLieuError(f"Không có tầng đạt ngưỡng n={nguong} ở cả 5 nhóm tuổi.")
+        raise DuLieuError(f"Không có tầng đạt ngưỡng n={nguong} ở cả {len(nhom_tuoi)} nhóm tuổi.")
 
     n, ksi = bang_n.loc[giu].astype(float), bang_ksi.loc[giu].astype(float)
-    chi_so = pd.MultiIndex.from_frame(df_boi_canh[COT_BOI_CANH])
+    chi_so = pd.MultiIndex.from_frame(df_boi_canh[cot_boi_canh])
     mau_giu = df_boi_canh.loc[chi_so.isin(n.index)].copy()
     trong_so = n.sum(axis=1) / n.to_numpy().sum()
     p_chuan = ((ksi / n).mul(trong_so, axis=0)).sum(axis=0)
-    p_tho = mau_giu.groupby("nhom_tuoi", observed=True)["is_ksi"].mean().reindex(NHOM_TUOI)
-    p_tho_goc = df_mau.groupby("nhom_tuoi", observed=True)["is_ksi"].mean().reindex(NHOM_TUOI)
-    delta_tho = 100 * (p_tho - p_tho.loc[NHOM_THAM_CHIEU])
-    delta_chuan = 100 * (p_chuan - p_chuan.loc[NHOM_THAM_CHIEU])
+    nhom_giu = mau_giu.groupby("nhom_tuoi", observed=True)["is_ksi"]
+    p_tho = nhom_giu.mean().reindex(nhom_tuoi)
+    p_tho_goc = df_mau.groupby("nhom_tuoi", observed=True)["is_ksi"].mean().reindex(nhom_tuoi)
+    delta_tho = 100 * (p_tho - p_tho.loc[nhom_tham_chieu])
+    delta_chuan = 100 * (p_chuan - p_chuan.loc[nhom_tham_chieu])
 
     ket_qua = pd.DataFrame({
-        "so_nan_nhan": mau_giu.groupby("nhom_tuoi", observed=True).size().reindex(NHOM_TUOI),
-        "so_ksi": mau_giu.groupby("nhom_tuoi", observed=True)["is_ksi"].sum().reindex(NHOM_TUOI),
+        "so_nan_nhan": nhom_giu.size().reindex(nhom_tuoi),
+        "so_ksi": nhom_giu.sum().reindex(nhom_tuoi),
         "ty_le_ksi_tho_toan_mau_pct": 100 * p_tho_goc,
         "ty_le_ksi_tho_cung_mau_pct": 100 * p_tho,
         "ty_le_ksi_chuan_hoa_pct": 100 * p_chuan,
@@ -130,22 +152,25 @@ def _chuan_hoa(
     }
 
 
-def _cluster_bootstrap(df: pd.DataFrame, ket_qua: pd.DataFrame,
-                       so_lan: int, random_state: int) -> tuple[pd.DataFrame, int]:
+def _cluster_bootstrap(df, ket_qua, so_lan, random_state, cfg):
     """Bootstrap theo collision_index, giữ cấu trúc tầng × nhóm tuổi."""
-    cot_nhom = ["collision_index", *COT_BOI_CANH, "nhom_tuoi"]
+    cot_boi_canh, nhom_tuoi, nhom_tham_chieu = (
+        cfg[k] for k in ("cot_boi_canh", "nhom_tuoi", "nhom_tham_chieu")
+    )
+    cot_nhom = ["collision_index", *cot_boi_canh, "nhom_tuoi"]
     agg = df.groupby(cot_nhom, observed=True)["is_ksi"].agg(n="size", ksi="sum").reset_index()
     ma_cum, cum = pd.factorize(agg["collision_index"])
-    ma_tang, tang = pd.factorize(pd.MultiIndex.from_frame(agg[COT_BOI_CANH]), sort=True)
-    ma_nhom = agg["nhom_tuoi"].astype("string").map(dict(zip(NHOM_TUOI, range(5)))).to_numpy()
+    ma_tang, tang = pd.factorize(pd.MultiIndex.from_frame(agg[cot_boi_canh]), sort=True)
+    ma_nhom = pd.Categorical(agg["nhom_tuoi"], categories=nhom_tuoi).codes.astype(np.intp)
     mang_n, mang_ksi = agg["n"].to_numpy(float), agg["ksi"].to_numpy(float)
     rng = np.random.default_rng(random_state)
-    mau_boot, delta_boot, thay_doi_boot = [], [], []
+    mau_boot = []
+    ref = nhom_tuoi.index(nhom_tham_chieu)
 
     for _ in range(so_lan):
         chon = rng.integers(0, len(cum), size=len(cum))
         tan_so = np.bincount(chon, minlength=len(cum))[ma_cum]
-        boot_n = np.zeros((len(tang), 5))
+        boot_n = np.zeros((len(tang), len(nhom_tuoi)))
         boot_ksi = np.zeros_like(boot_n)
         np.add.at(boot_n, (ma_tang, ma_nhom), mang_n * tan_so)
         np.add.at(boot_ksi, (ma_tang, ma_nhom), mang_ksi * tan_so)
@@ -154,57 +179,58 @@ def _cluster_bootstrap(df: pd.DataFrame, ket_qua: pd.DataFrame,
         trong_so = boot_n.sum(axis=1) / boot_n.sum()
         p_chuan = ((boot_ksi / boot_n) * trong_so[:, None]).sum(axis=0)
         p_tho = boot_ksi.sum(axis=0) / boot_n.sum(axis=0)
-        ref = NHOM_TUOI.index(NHOM_THAM_CHIEU)
         delta = 100 * (p_chuan - p_chuan[ref])
         thay_doi = np.abs(delta) - np.abs(100 * (p_tho - p_tho[ref]))
-        mau_boot.append(100 * p_chuan)
-        delta_boot.append(delta)
-        thay_doi_boot.append(thay_doi)
+        mau_boot.append([100 * p_chuan, delta, thay_doi])
 
     if not mau_boot:
         raise DuLieuError("Không có lần Cluster Bootstrap hợp lệ.")
-    arr_p, arr_delta, arr_thay_doi = map(np.asarray, (mau_boot, delta_boot, thay_doi_boot))
-    rows = []
-    for i, nhom in enumerate(NHOM_TUOI):
-        ci_p = np.quantile(arr_p[:, i], [0.025, 0.975])
-        ci_delta = np.quantile(arr_delta[:, i], [0.025, 0.975])
-        ci_thay_doi = np.quantile(arr_thay_doi[:, i], [0.025, 0.975])
-        dong = ket_qua.loc[nhom]
-        rows.append({
-            "nhom_tuoi": nhom,
-            "ty_le_ksi_chuan_hoa_pct": dong["ty_le_ksi_chuan_hoa_pct"],
-            "ci_95_duoi_pct": ci_p[0], "ci_95_tren_pct": ci_p[1],
-            "delta_chuan_hoa_pp": dong["delta_chuan_hoa_pp"],
-            "ci_delta_duoi_pp": ci_delta[0], "ci_delta_tren_pp": ci_delta[1],
-            "thay_doi_do_lon_pp": dong["thay_doi_do_lon_pp"],
-            "ci_thay_doi_duoi_pp": ci_thay_doi[0],
-            "ci_thay_doi_tren_pp": ci_thay_doi[1],
-        })
-    return pd.DataFrame(rows).set_index("nhom_tuoi"), len(mau_boot)
+    duoi, tren = np.quantile(mau_boot, [0.025, 0.975], axis=0)
+    bang = pd.DataFrame(index=pd.Index(nhom_tuoi, name="nhom_tuoi"))
+    for i, (cot, ci) in enumerate([
+        ("ty_le_ksi_chuan_hoa_pct", "ci_95"),
+        ("delta_chuan_hoa_pp", "ci_delta"),
+        ("thay_doi_do_lon_pp", "ci_thay_doi"),
+    ]):
+        don_vi = "pct" if i == 0 else "pp"
+        bang[cot] = ket_qua.loc[nhom_tuoi, cot].to_numpy()
+        bang[f"{ci}_duoi_{don_vi}"] = duoi[i]
+        bang[f"{ci}_tren_{don_vi}"] = tren[i]
+    return bang, len(mau_boot)
 
 
 def phan_tich_do_tuoi(
-    df: pd.DataFrame, nguong_chinh: int = 20,
-    nguong_nhay_cam: tuple = NGUONG_NHAY_CAM,
-    so_lan_bootstrap: int = 1000, random_state: int = 2026,
+    df: pd.DataFrame, nguong_chinh: int | None = None,
+    nguong_nhay_cam: tuple[int, ...] | list[int] | None = None,
+    so_lan_bootstrap: int | None = None, random_state: int | None = None,
+    *, cau_hinh: CauHinh | None = None,
 ) -> dict:
-    """Thống kê nhóm tuổi, chuẩn hóa trực tiếp và ước lượng KTC bằng Bootstrap."""
-    if type(nguong_chinh) is not int or nguong_chinh < 1:
-        raise ValueError("nguong_chinh phải là số nguyên dương.")
-    if type(so_lan_bootstrap) is not int or so_lan_bootstrap < 1:
-        raise ValueError("so_lan_bootstrap phải là số nguyên dương.")
-    if not nguong_nhay_cam or any(type(x) is not int or x < 1 for x in nguong_nhay_cam):
+    """Thống kê, chuẩn hóa và Bootstrap; tham số truyền trực tiếp ưu tiên hơn YAML."""
+    c = CauHinh() if cau_hinh is None else cau_hinh
+    cfg = c.lay(KHOA_TUOI)
+    nguong_chinh = cfg["nguong_chinh"] if nguong_chinh is None else nguong_chinh
+    nguong_nhay_cam = cfg["nguong_do_nhay"] if nguong_nhay_cam is None else nguong_nhay_cam
+    so_lan_bootstrap = cfg["so_lan_bootstrap"] if so_lan_bootstrap is None else so_lan_bootstrap
+    random_state = cfg["random_state"] if random_state is None else random_state
+    for ten, gia_tri in [("nguong_chinh", nguong_chinh), ("so_lan_bootstrap", so_lan_bootstrap)]:
+        if type(gia_tri) is not int or gia_tri < 1:
+            raise ValueError(f"{ten} phải là số nguyên dương.")
+    if (not isinstance(nguong_nhay_cam, (tuple, list)) or not nguong_nhay_cam
+            or any(type(x) is not int or x < 1 for x in nguong_nhay_cam)):
         raise ValueError("nguong_nhay_cam phải chứa các số nguyên dương.")
+    if type(random_state) is not int or random_state < 0:
+        raise ValueError("random_state phải là số nguyên không âm.")
 
-    mau = chuan_bi_mau_do_tuoi(df)
+    mau = chuan_bi_mau_do_tuoi(df, cau_hinh=c)
     bang_11 = pd.crosstab(mau["age_band_of_casualty"], mau["casualty_severity"])
-    bang_11 = bang_11.reindex(index=range(1, 12), columns=[1, 2, 3], fill_value=0)
+    bang_11 = bang_11.reindex(index=range(1, 12), columns=MA_THUONG_TICH, fill_value=0)
+    so_ksi = bang_11[_ma_ksi(c)].sum(axis=1)
     bang_11.columns = ["so_tu_vong", "so_thuong_tich_nghiem_trong", "so_thuong_tich_nhe"]
     bang_11["so_nan_nhan"] = bang_11.sum(axis=1)
-    bang_11["so_ksi"] = bang_11["so_tu_vong"] + bang_11["so_thuong_tich_nghiem_trong"]
+    bang_11["so_ksi"] = so_ksi
     bang_11["ty_le_ksi_pct"] = 100 * bang_11["so_ksi"] / bang_11["so_nan_nhan"].replace(0, np.nan)
     bang_11["ty_trong_pct"] = 100 * bang_11["so_nan_nhan"] / len(mau)
-    bang_11.index = bang_11.index.map(NHAN_NHOM_TUOI)
+    bang_11.index = bang_11.index.map(cfg["nhan_nhom_tuoi"])
     bang_11.index.name = "nhom_tuoi"
 
     bang_5 = mau.groupby("nhom_tuoi", observed=False)["is_ksi"].agg(
@@ -213,37 +239,34 @@ def phan_tich_do_tuoi(
     bang_5["ty_le_ksi_pct"] *= 100
     bang_5["ty_trong_pct"] = 100 * bang_5["so_nan_nhan"] / len(mau)
 
-    mau_boi_canh, bang_n, bang_ksi = _lap_bang_n(mau)
+    mau_boi_canh, bang_n, bang_ksi = _lap_bang_n(mau, cfg["cot_boi_canh"], cfg["nhom_tuoi"])
     cac_nguong = list(dict.fromkeys([*nguong_nhay_cam, nguong_chinh]))
     tong_quan, theo_tuoi = [], []
+    cot_nhay_cam = [
+        "ty_le_ksi_tho_cung_mau_pct", "ty_le_ksi_chuan_hoa_pct",
+        "delta_tho_pp", "delta_chuan_hoa_pp", "thay_doi_do_lon_pp",
+    ]
+    chinh = None
     for nguong in cac_nguong:
-        try:
-            kq = _chuan_hoa(mau, mau_boi_canh, bang_n, bang_ksi, nguong)
-            tong_quan.append({
-                "nguong_n": nguong, "so_tang_giu": kq["so_tang"],
-                "so_quan_sat_giu": kq["so_quan_sat"],
-                "ty_le_giu_mau_pct": kq["ty_le_giu_mau_pct"],
-                "so_tang_hieu_dung": kq["so_tang_hieu_dung"],
-            })
-            for nhom, dong in kq["bang_ket_qua"].iterrows():
-                theo_tuoi.append({
-                    "nguong_n": nguong, "nhom_tuoi": nhom,
-                    "ty_le_ksi_tho_cung_mau_pct": dong["ty_le_ksi_tho_cung_mau_pct"],
-                    "ty_le_ksi_chuan_hoa_pct": dong["ty_le_ksi_chuan_hoa_pct"],
-                    "delta_tho_pp": dong["delta_tho_pp"],
-                    "delta_chuan_hoa_pp": dong["delta_chuan_hoa_pp"],
-                    "thay_doi_do_lon_pp": dong["thay_doi_do_lon_pp"],
-                })
-        except DuLieuError:
-            tong_quan.append({
-                "nguong_n": nguong, "so_tang_giu": 0,
-                "so_quan_sat_giu": 0, "ty_le_giu_mau_pct": 0,
-                "so_tang_hieu_dung": np.nan,
-            })
+        dong_tq = {"nguong_n": nguong, "so_tang_giu": 0, "so_quan_sat_giu": 0,
+                   "ty_le_giu_mau_pct": 0, "so_tang_hieu_dung": np.nan}
+        if bang_n.ge(nguong).all(axis=1).any():
+            kq = _chuan_hoa(mau, mau_boi_canh, bang_n, bang_ksi, nguong, cfg)
+            if nguong == nguong_chinh:
+                chinh = kq
+            dong_tq.update(so_tang_giu=kq["so_tang"], so_quan_sat_giu=kq["so_quan_sat"],
+                           ty_le_giu_mau_pct=kq["ty_le_giu_mau_pct"],
+                           so_tang_hieu_dung=kq["so_tang_hieu_dung"])
+            theo_tuoi.extend(
+                {"nguong_n": nguong, "nhom_tuoi": nhom, **dong.to_dict()}
+                for nhom, dong in kq["bang_ket_qua"][cot_nhay_cam].iterrows()
+            )
+        tong_quan.append(dong_tq)
 
-    chinh = _chuan_hoa(mau, mau_boi_canh, bang_n, bang_ksi, nguong_chinh)
+    if chinh is None:
+        raise DuLieuError(f"Không có tầng đạt ngưỡng n={nguong_chinh} ở tất cả nhóm tuổi.")
     bootstrap, so_lan_hop_le = _cluster_bootstrap(
-        chinh["df"], chinh["bang_ket_qua"], so_lan_bootstrap, random_state
+        chinh["df"], chinh["bang_ket_qua"], so_lan_bootstrap, random_state, cfg,
     )
     return {
         "df_mau": mau, "bang_11_nhom": bang_11, "bang_5_nhom": bang_5,
@@ -253,7 +276,8 @@ def phan_tich_do_tuoi(
         "bang_ket_qua_chinh": chinh["bang_ket_qua"],
         "bang_trong_so_chinh": chinh["bang_trong_so"],
         "bang_bootstrap": bootstrap, "df_chuan_hoa": chinh["df"],
-        "so_tang_giu": chinh["so_tang"], "so_nan_nhan_giu": chinh["so_quan_sat"],
+        "so_tang_giu": chinh["so_tang"],
+        "so_nan_nhan_giu": chinh["so_quan_sat"],
         "ty_le_giu_mau_pct": chinh["ty_le_giu_mau_pct"],
         "so_lan_bootstrap_hop_le": so_lan_hop_le,
     }

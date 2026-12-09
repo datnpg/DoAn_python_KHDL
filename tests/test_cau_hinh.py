@@ -252,3 +252,102 @@ def test_cau_hinh_dpi_khong_hop_le(
 
     with pytest.raises(DuLieuError):
         CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+# ==========================================
+# 5. KIEM TRA CAU HINH TUOI NAN NHAN
+# ==========================================
+
+KHOA_TUOI = "phan_tich.tuoi_nan_nhan"
+
+
+def test_cau_hinh_tuoi_hop_le(tmp_path, du_lieu_mau):
+    c = CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+    assert c.lay(KHOA_TUOI) == (
+        du_lieu_mau["phan_tich"]["tuoi_nan_nhan"]
+    )
+
+
+@pytest.mark.parametrize("khoa, gia_tri", [
+    ("nguong_chinh", 0),
+    ("nguong_chinh", -1),
+    ("nguong_chinh", 2.5),
+    ("nguong_chinh", True),
+    ("nguong_chinh", "20"),
+
+    ("so_lan_bootstrap", 0),
+    ("so_lan_bootstrap", -1),
+    ("so_lan_bootstrap", 2.5),
+    ("so_lan_bootstrap", True),
+
+    ("random_state", -1),
+    ("random_state", 2.5),
+    ("random_state", True),
+
+    ("nguong_do_nhay", []),
+    ("nguong_do_nhay", [1, 0, 20]),
+    ("nguong_do_nhay", [10, 10, 20]),
+    ("nguong_do_nhay", [1, 2.5]),
+    ("nguong_do_nhay", "10, 20"),
+
+    ("nhom_tuoi", []),
+    ("nhom_tuoi", ["A", "A", "B", "C", "D"]),
+    ("nhom_tham_chieu", "KHONG_HOP_LE"),
+
+    ("cot_boi_canh", []),
+    ("cot_boi_canh", ["A", "A", "B"]),
+
+    ("nhan_nhom_tuoi", {}),
+    ("gop_nhom_tuoi", {}),
+])
+def test_cau_hinh_tuoi_khong_hop_le(
+    tmp_path, du_lieu_mau, khoa, gia_tri
+):
+    du_lieu_mau["phan_tich"]["tuoi_nan_nhan"][khoa] = gia_tri
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+
+@pytest.mark.parametrize("khoa", [
+    "nguong_chinh",
+    "nguong_do_nhay",
+    "so_lan_bootstrap",
+    "random_state",
+    "nhom_tham_chieu",
+    "cot_boi_canh",
+    "nhom_tuoi",
+    "nhan_nhom_tuoi",
+    "gop_nhom_tuoi",
+])
+def test_cau_hinh_tuoi_thieu_khoa(
+    tmp_path, du_lieu_mau, khoa
+):
+    del du_lieu_mau["phan_tich"]["tuoi_nan_nhan"][khoa]
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+
+@pytest.mark.parametrize("khoa, ma, gia_tri", [
+    ("nhan_nhom_tuoi", 1, "6–10"),
+    ("nhan_nhom_tuoi", 1, ""),
+    ("nhan_nhom_tuoi", 12, "121+"),
+    ("gop_nhom_tuoi", 1, "KHONG_HOP_LE"),
+])
+def test_cau_hinh_bang_ma_tuoi(
+    tmp_path, du_lieu_mau, khoa, ma, gia_tri
+):
+    du_lieu_mau["phan_tich"]["tuoi_nan_nhan"][khoa][ma] = gia_tri
+
+    with pytest.raises(DuLieuError):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+
+def test_cau_hinh_tuoi_tuong_thich_cu(
+    tmp_path, du_lieu_mau
+):
+    del du_lieu_mau["phan_tich"]["tuoi_nan_nhan"]
+
+    c = CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+    assert "tuoi_nan_nhan" not in c.lay("phan_tich")

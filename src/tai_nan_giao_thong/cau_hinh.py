@@ -1,4 +1,3 @@
-
 """Doc, kiem tra va cung cap cau hinh chung cua do an."""
 
 from copy import deepcopy
@@ -218,4 +217,127 @@ class CauHinh:
         if type(dpi) is not int or dpi <= 0:
             raise DuLieuError(
                 "dpi phai la so nguyen duong"
+            )
+
+        # 9. Kiem tra cau hinh tuoi nan nhan
+        if "tuoi_nan_nhan" in self.lay("phan_tich"):
+            self._kiem_tra_tuoi_nan_nhan()
+
+    def _kiem_tra_tuoi_nan_nhan(self) -> None:
+        """Kiểm tra cấu hình phân tích độ tuổi nạn nhân."""
+
+        c = self.lay("phan_tich.tuoi_nan_nhan")
+
+        if not isinstance(c, dict):
+            raise DuLieuError(
+                "tuoi_nan_nhan phải là một từ điển"
+            )
+
+        # 1. Kiểm tra tham số nguyên dương
+        for khoa in ["nguong_chinh", "so_lan_bootstrap"]:
+            gia_tri = self.lay(
+                f"phan_tich.tuoi_nan_nhan.{khoa}"
+            )
+
+            if type(gia_tri) is not int or gia_tri <= 0:
+                raise DuLieuError(
+                    f"{khoa} phải là số nguyên dương"
+                )
+
+        # 2. Kiểm tra random state
+        seed = self.lay(
+            "phan_tich.tuoi_nan_nhan.random_state"
+        )
+
+        if type(seed) is not int or seed < 0:
+            raise DuLieuError(
+                "random_state phải là số nguyên không âm"
+            )
+
+        # 3. Kiểm tra các ngưỡng độ nhạy
+        nguong = self.lay(
+            "phan_tich.tuoi_nan_nhan.nguong_do_nhay"
+        )
+
+        if (
+            not isinstance(nguong, list)
+            or not nguong
+            or any(
+                type(n) is not int or n <= 0
+                for n in nguong
+            )
+            or len(nguong) != len(set(nguong))
+        ):
+            raise DuLieuError(
+                "Danh sách ngưỡng độ nhạy không hợp lệ"
+            )
+
+        # 4. Kiểm tra nhóm tuổi và biến bối cảnh
+        for khoa, so_luong in [
+            ("nhom_tuoi", 5),
+            ("cot_boi_canh", 3),
+        ]:
+            ds = self.lay(
+                f"phan_tich.tuoi_nan_nhan.{khoa}"
+            )
+
+            if (
+                not isinstance(ds, list)
+                or len(ds) != so_luong
+                or not all(
+                    isinstance(x, str) and x.strip()
+                    for x in ds
+                )
+                or len(ds) != len(set(ds))
+            ):
+                raise DuLieuError(
+                    f"Danh sách {khoa} không hợp lệ"
+                )
+
+        # 5. Kiểm tra nhóm tham chiếu
+        nhom_tuoi = self.lay(
+            "phan_tich.tuoi_nan_nhan.nhom_tuoi"
+        )
+
+        tham_chieu = self.lay(
+            "phan_tich.tuoi_nan_nhan.nhom_tham_chieu"
+        )
+
+        if tham_chieu not in nhom_tuoi:
+            raise DuLieuError(
+                "Nhóm tuổi tham chiếu không hợp lệ"
+            )
+
+        # 6. Kiểm tra ánh xạ 11 nhóm tuổi
+        ma_tuoi = set(range(1, 12))
+
+        nhan = self.lay(
+            "phan_tich.tuoi_nan_nhan.nhan_nhom_tuoi"
+        )
+
+        gop = self.lay(
+            "phan_tich.tuoi_nan_nhan.gop_nhom_tuoi"
+        )
+
+        for bang_ma in [nhan, gop]:
+            if (
+                not isinstance(bang_ma, dict)
+                or set(bang_ma) != ma_tuoi
+                or not all(
+                    isinstance(x, str) and x.strip()
+                    for x in bang_ma.values()
+                )
+            ):
+                raise DuLieuError(
+                    "Bảng mã nhóm tuổi không hợp lệ"
+                )
+
+        if len(set(nhan.values())) != 11:
+            raise DuLieuError(
+                "Nhãn 11 nhóm tuổi phải khác nhau"
+            )
+
+        if set(gop.values()) != set(nhom_tuoi):
+            raise DuLieuError(
+                "Ánh xạ gộp nhóm tuổi không hợp lệ"
             )
