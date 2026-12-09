@@ -1,4 +1,6 @@
 from pathlib import Path
+from .cau_hinh import CauHinh
+from .lop_co_so import DuLieuError
 
 import pandas as pd
 
@@ -74,80 +76,150 @@ def doc_csv(
     )
 
 
+class BoNapDuLieu:
+    """Nap du lieu CSV theo cau hinh chung cua do an."""
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Nhan doi tuong cau hinh de su dung khi nap du lieu.
+
+        Tham so:
+            cau_hinh: Doi tuong cau hinh da duoc kiem tra.
+        """
+        self._cau_hinh = cau_hinh
+
+    def nap_bang(
+        self,
+        duong_dan: str | Path,
+        ten_bang: str
+    ) -> pd.DataFrame:
+        """Nap bang CSV da biet loai.
+
+        Tham so:
+            duong_dan: Duong dan tep CSV.
+            ten_bang: collisions, vehicles hoac casualties.
+
+        Tra ve:
+            DataFrame gom cac cot trong cau hinh.
+
+        Ngoai le:
+            DuLieuError: Khi ten bang khong co trong cau hinh.
+            ValueError: Khi tep hoac cot khong hop le.
+            FileNotFoundError: Khi tep khong ton tai.
+        """
+        return doc_csv(
+            duong_dan,
+            usecols=self._cau_hinh.lay(
+                f"nap.{ten_bang}.cot"
+            ),
+            dtype=self._cau_hinh.lay(
+                f"nap.{ten_bang}.dtype"
+            ),
+            encoding=self._cau_hinh.lay("csv.encoding"),
+            sep=self._cau_hinh.lay("csv.sep")
+        )
+
+    def nap_tu_dong(
+        self,
+        duong_dan: str | Path
+    ) -> pd.DataFrame:
+        """Nhan dien loai bang theo cac cot CSV va nap du lieu.
+
+        Tham so:
+            duong_dan: Duong dan tep CSV.
+
+        Tra ve:
+            DataFrame cua bang duoc nhan dien.
+
+        Ngoai le:
+            DuLieuError: Khi tep loi, thieu cot
+                hoac loai bang khong ro rang.
+        """
+        try:
+            tep = kiem_tra_tep(duong_dan)
+
+            tieu_de = pd.read_csv(
+                tep,
+                encoding=self._cau_hinh.lay("csv.encoding"),
+                sep=self._cau_hinh.lay("csv.sep"),
+                nrows=0
+            )
+
+            cot_co = set(tieu_de.columns)
+
+            cac_bang = [
+                "collisions",
+                "vehicles",
+                "casualties"
+            ]
+
+            cot_thieu = {
+                bang: sorted(
+                    set(
+                        self._cau_hinh.lay(f"nap.{bang}.cot")
+                    ) - cot_co
+                )
+                for bang in cac_bang
+            }
+
+            phu_hop = [
+                bang for bang in cac_bang
+                if not cot_thieu[bang]
+            ]
+
+            if not phu_hop:
+                raise DuLieuError(
+                    f"Khong nhan dien duoc bang {tep}: "
+                    f"thieu cot {cot_thieu}"
+                )
+
+            if len(phu_hop) != 1:
+                raise DuLieuError(
+                    f"Tep {tep} phu hop nhieu loai bang: "
+                    f"{phu_hop}"
+                )
+
+            return self.nap_bang(tep, phu_hop[0])
+
+        except (OSError, ValueError, TypeError) as loi:
+            raise DuLieuError(
+                f"Khong nap duoc tep {duong_dan}: {loi}"
+            ) from loi
+
+
 def nap_vehicle(duong_dan: str | Path) -> pd.DataFrame:
     """Nap du lieu phuong tien."""
-    cot_can_thiet = [
-        "collision_index",
-        "vehicle_reference",
-        "age_of_vehicle",
-        "vehicle_type",
-        "first_point_of_impact",
-        "age_of_driver",
-        "collision_year"
-    ]
-    return doc_csv(
-        duong_dan,
-        usecols=cot_can_thiet,
-        dtype={"collision_index": "string"}
+    return BoNapDuLieu(CauHinh()).nap_bang(
+        duong_dan, "vehicles"
     )
 
 
 def nap_collision(duong_dan: str | Path) -> pd.DataFrame:
     """Nap du lieu vu tai nan."""
-
-    cot_can_thiet = [
-        "collision_index",
-        "collision_severity",
-        "collision_year",
-        "collision_ref_no",
-        "date",
-        "time",
-        "day_of_week",
-        "road_type",
-        "speed_limit",
-        "light_conditions",
-        "weather_conditions",
-        "road_surface_conditions",
-        "urban_or_rural_area",
-        "number_of_vehicles",
-        "number_of_casualties",
-        "collision_injury_based",
-        "police_force",
-        "first_road_class"
-    ]
-
-    return doc_csv(
-        duong_dan,
-        usecols=cot_can_thiet,
-        dtype={"collision_index": "string",
-               "collision_ref_no": "string"}
+    return BoNapDuLieu(CauHinh()).nap_bang(
+        duong_dan, "collisions"
     )
 
 
 def nap_casualty(duong_dan: str | Path) -> pd.DataFrame:
     """Nap du lieu nan nhan."""
-
-    cot_can_thiet = [
-        "collision_index",
-        "vehicle_reference",
-        "casualty_reference",
-        "casualty_class",
-        "sex_of_casualty",
-        "age_of_casualty",
-        "age_band_of_casualty",
-        "casualty_severity",
-        "casualty_type",
-        "car_passenger",
-        "bus_or_coach_passenger",
-        "collision_year",
-        "casualty_injury_based"
-    ]
-
-    return doc_csv(
-        duong_dan,
-        usecols=cot_can_thiet,
-        dtype={"collision_index": "string"}
+    return BoNapDuLieu(CauHinh()).nap_bang(
+        duong_dan, "casualties"
     )
+
+
+def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
+    """Tu dong nhan dien va nap du lieu tu tep CSV.
+
+    Tham so:
+        duong_dan: Duong dan tep CSV dau vao.
+
+    Tra ve:
+        DataFrame gom cac cot can thiet theo cau hinh.
+
+    Ngoai le:
+        DuLieuError: Khi khong doc hoac nhan dien duoc bang.
+    """
+    return BoNapDuLieu(CauHinh()).nap_tu_dong(duong_dan)
 
 
 def luu_csv(

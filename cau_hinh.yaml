@@ -1,0 +1,213 @@
+
+# Cau hinh chung cua do an tai nan giao thong Anh
+# Moi duong dan tinh tu thu muc goc cua du an.
+
+seed: 42
+
+# ==========================================
+# 1. DUONG DAN
+# ==========================================
+
+duong_dan:
+  raw: data/raw
+  external: data/external
+  interim: data/interim
+  processed: data/processed
+
+  collisions: data/raw/dft-road-casualty-statistics-collision-last-5-years.csv
+  vehicles: data/raw/dft-road-casualty-statistics-vehicle-last-5-years.csv
+  casualties: data/raw/dft-road-casualty-statistics-casualty-last-5-years.csv
+
+  bang_gop: data/processed/bang_gop.csv
+
+  ket_qua: ket_qua
+  bang: ket_qua/bang
+  hinh: ket_qua/hinh
+  bao_cao_chat_luong: ket_qua/bang/bao_cao_chat_luong_ghep_bang.json
+  tom_tat: ket_qua/tom_tat.json
+  nhat_ky: ket_qua/nhat_ky.log
+
+# ==========================================
+# 2. DINH DANG CSV
+# ==========================================
+
+csv:
+  encoding: utf-8
+  sep: ","
+
+# ==========================================
+# 3. NAP DU LIEU
+# ==========================================
+
+nap:
+  collisions:
+    cot:
+      [collision_index, collision_severity, collision_year,
+       collision_ref_no, date, time, day_of_week, road_type,
+       speed_limit, light_conditions, weather_conditions,
+       road_surface_conditions, urban_or_rural_area,
+       number_of_vehicles, number_of_casualties,
+       collision_injury_based, police_force, first_road_class]
+    dtype: {collision_index: "string", collision_ref_no: "string"}
+
+  vehicles:
+    cot:
+      [collision_index, vehicle_reference, age_of_vehicle,
+       vehicle_type, first_point_of_impact, age_of_driver,
+       collision_year]
+    dtype: {collision_index: "string"}
+
+  casualties:
+    cot:
+      [collision_index, vehicle_reference, casualty_reference,
+       casualty_class, sex_of_casualty, age_of_casualty,
+       age_band_of_casualty, casualty_severity, casualty_type,
+       car_passenger, bus_or_coach_passenger, collision_year,
+       casualty_injury_based]
+    dtype: {collision_index: "string"}
+
+# ==========================================
+# 4. LAM SACH DU LIEU
+# ==========================================
+
+lam_sach:
+  ma_thieu_chung: [-1, "-1.0", "", "NONE", "NA", "NAN", "NULL"]
+
+  collisions:
+    khoa: [collision_index]
+
+    cot_bat_buoc:
+      [collision_index, collision_ref_no, speed_limit,
+       collision_year, date, time]
+
+    cot_phan_tich:
+      [collision_index, speed_limit, collision_year,
+       collision_injury_based, police_force, road_type,
+       first_road_class, light_conditions, weather_conditions,
+       road_surface_conditions, urban_or_rural_area, date, time]
+
+    ma_thieu_dinh_danh: ["", -1]
+    ma_thieu_toc_do: [-1]
+    dinh_dang_ngay: "%d/%m/%Y"
+    dinh_dang_gio: "%H:%M"
+
+  vehicles:
+    khoa: [collision_index, vehicle_reference]
+
+    cot_bat_buoc:
+      [collision_index, vehicle_reference, age_of_vehicle,
+       vehicle_type, first_point_of_impact, age_of_driver,
+       collision_year]
+
+    cot_phan_tich:
+      [collision_index, vehicle_reference, age_of_vehicle,
+       vehicle_type, first_point_of_impact, age_of_driver,
+       collision_year]
+
+    cot_ma_phan_loai: [vehicle_type, first_point_of_impact]
+    tuoi_toi_thieu: 0
+    tuoi_xe_bat_thuong: [2023]
+
+  casualties:
+    khoa: [collision_index, casualty_reference]
+
+    cot_bat_buoc:
+      [collision_index, vehicle_reference, casualty_reference,
+       collision_year, casualty_severity, age_of_casualty,
+       age_band_of_casualty, sex_of_casualty, car_passenger]
+
+    cot_phan_tich:
+      [collision_index, vehicle_reference, casualty_reference,
+       casualty_severity, age_of_casualty, age_band_of_casualty,
+       car_passenger, casualty_type, casualty_class,
+       sex_of_casualty, collision_year, casualty_injury_based]
+
+    cot_ma_thieu:
+      [age_of_casualty, age_band_of_casualty,
+       sex_of_casualty, car_passenger]
+
+    cot_ma_phan_loai:
+      [casualty_class, casualty_severity, pedestrian_location,
+       pedestrian_movement, bus_or_coach_passenger,
+       pedestrian_road_maintenance_worker, casualty_type,
+       casualty_imd_decile, enhanced_casualty_severity,
+       casualty_injury_based, casualty_distance_banding,
+       escooter_flag]
+
+    tuoi_toi_thieu: 0
+    tuoi_toi_da: 120
+
+    ma_thuong_tich:
+      1: Fatal
+      2: Serious
+      3: Slight
+
+    nhom_tuoi:
+      1: [0, 5]
+      2: [6, 10]
+      3: [11, 15]
+      4: [16, 20]
+      5: [21, 25]
+      6: [26, 35]
+      7: [36, 45]
+      8: [46, 55]
+      9: [56, 65]
+      10: [66, 75]
+      11: [76, 120]
+
+# ==========================================
+# 5. GHEP BANG
+# ==========================================
+
+ghep_bang:
+  how: left
+  strict_keys: true
+
+# ==========================================
+# 6. PHAN TICH DU LIEU
+# ==========================================
+
+phan_tich:
+  nam_bat_dau: 2021
+  nam_ket_thuc: 2025
+
+  so_mau_toi_thieu: 30
+  nguong_do_nhay: [10, 30, 50]
+
+  ma_ksi: [1, 2]
+  ma_xe_o_to_taxi: [8, 9]
+  ma_lai_xe_hanh_khach: [1, 2]
+  ma_hanh_khach: 2
+  toc_do_lon_hon: 0
+
+  vi_tri_ngoi:
+    ma_vi_tri:
+      1: "Ngồi trước"
+      2: "Ngồi sau"
+
+    cot_boi_canh:
+      [vehicle_type, age_band_of_casualty,
+       speed_limit, collision_year]
+
+  tuoi_phuong_tien:
+    moc_chia_tuoi: [-1, 5, 10, .inf]
+    nhan_nhom: ["0–5", "6–10", "11+"]
+
+    cot_boi_canh:
+      [vehicle_type, age_band_of_casualty, speed_limit,
+       collision_year, casualty_class]
+
+# ==========================================
+# 7. BIEU DO
+# ==========================================
+
+bieu_do:
+  dinh_dang: png
+  dpi: 180
+
+# ==========================================
+# 8. NHAT KY
+# ==========================================
+
+nhat_ky:
+  muc: INFO

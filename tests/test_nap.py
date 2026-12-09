@@ -12,7 +12,8 @@ from src.tai_nan_giao_thong.nap import (
     nap_casualty,
     luu_csv,
 )
-
+from src.tai_nan_giao_thong.nap import nap_du_lieu
+from src.tai_nan_giao_thong.lop_co_so import DuLieuError
 
 @pytest.fixture
 def csv_mau(tmp_path):
@@ -104,7 +105,6 @@ def test_doc_csv_tuy_chinh(tmp_path):
     df = doc_csv(tep, usecols=["ten", "tuoi"], sep=";", encoding="utf-8-sig")
     assert df.iloc[0].tolist() == ["Hà", 20]
 
-
 # 4. Ba ham nap du lieu
 
 COT_VEHICLE = [
@@ -154,12 +154,12 @@ COT_CASUALTY = [
     "casualty_injury_based"
 ]
 
-
 @pytest.mark.parametrize("ham_nap, cot", [
     (nap_vehicle, COT_VEHICLE),
     (nap_collision, COT_COLLISION),
     (nap_casualty, COT_CASUALTY),
 ])
+
 def test_nap_du_lieu(tmp_path, ham_nap, cot):
     du_lieu = {ten: [1] for ten in cot}
     du_lieu["collision_index"] = ["00012"]
@@ -186,7 +186,18 @@ def test_nap_du_lieu(tmp_path, ham_nap, cot):
         assert df.loc[0, "collision_ref_no"] == "00034"
         assert str(df["collision_ref_no"].dtype) == "string"
 
+    pd.testing.assert_frame_equal(nap_du_lieu(tep), df)
 
+def test_nap_du_lieu_thieu_cot(csv_mau: Path) -> None:
+    """Kiem tra khong nhan dien duoc bang thieu cot."""
+    with pytest.raises(DuLieuError):
+        nap_du_lieu(csv_mau)
+
+
+def test_nap_du_lieu_khong_ton_tai(tmp_path: Path) -> None:
+    """Kiem tra tep dau vao khong ton tai."""
+    with pytest.raises(DuLieuError):
+        nap_du_lieu(tmp_path / "khong_co.csv")
 
 @pytest.mark.parametrize("ham_nap", [nap_vehicle, nap_collision, nap_casualty])
 def test_nap_thieu_cot(csv_mau, ham_nap):
