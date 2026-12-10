@@ -161,3 +161,32 @@ def test_lam_sach_casualties_tong_hop():
     pd.testing.assert_frame_equal(df_12, df_clean[CASUALTY_12_COLS])
 
 
+
+
+def test_oop_casualties_tuong_thich():
+    from src.tai_nan_giao_thong.lam_sach_casualties import BoLamSachCasualty
+    from src.tai_nan_giao_thong.lop_co_so import BoLamSach
+
+    df = tao_du_lieu_mau()
+    bo = BoLamSachCasualty()
+    assert isinstance(bo, BoLamSach)
+    pd.testing.assert_frame_equal(bo.lam_sach(df), lam_sach_casualties(df))
+    a, b = bo.lam_sach_day_du(df, True, True)
+    c, d = lam_sach_casualties(df, True, True)
+    pd.testing.assert_frame_equal(a, c)
+    pd.testing.assert_frame_equal(b, d)
+
+
+def test_oop_casualties_cau_hinh(tmp_path):
+    import yaml
+    from pathlib import Path
+    from src.tai_nan_giao_thong.cau_hinh import CauHinh
+    from src.tai_nan_giao_thong.lam_sach_casualties import BoLamSachCasualty
+
+    config = yaml.safe_load((Path(__file__).resolve().parents[1] / "cau_hinh.yaml").read_text(encoding="utf-8"))
+    config["lam_sach"]["casualties"]["ma_thuong_tich"][2] = "Test Serious"
+    path = tmp_path / "cau_hinh.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    bo = BoLamSachCasualty(CauHinh(path))
+    result = bo.lam_sach_day_du(tao_du_lieu_mau(), chuyen_category_severity=True)
+    assert result["casualty_severity"].iloc[0] == "Test Serious"
