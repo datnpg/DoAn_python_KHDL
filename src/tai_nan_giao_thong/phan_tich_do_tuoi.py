@@ -130,6 +130,18 @@ class PhanTichDoTuoi:
                 "Cột bối cảnh trùng khóa, nhóm tuổi hoặc biến xác định KSI: "
                 + ", ".join(sorted(cot_trung))
             )
+        mien = self._cfg.get("mien_boi_canh")
+        if "mien_boi_canh" not in self._cfg:
+            # Tệp cấu hình trước khi bổ sung miền vẫn dùng được cho các cột STATS19.
+            mien = CauHinh().lay(f"{KHOA_TUOI}.mien_boi_canh")
+        self._mien_boi_canh = {}
+        for cot in self._boi_canh:
+            if cot == "collision_year":
+                continue
+            ma = mien.get(cot) if isinstance(mien, dict) else None
+            if not isinstance(ma, list) or not ma or not all(type(x) is int for x in ma):
+                raise DuLieuError(f"Thiếu hoặc sai miền mã bối cảnh của {cot}.")
+            self._mien_boi_canh[cot] = ma
         if (not isinstance(self._thuong_tich, dict)
                 or not all(type(ma) is int and isinstance(nhan, str)
                            for ma, nhan in self._thuong_tich.items())
@@ -193,6 +205,9 @@ class PhanTichDoTuoi:
         mau = mau.loc[hop_le].copy()
         if mau.empty:
             raise DuLieuError("Không có nạn nhân thỏa mãn tiêu chí nghiên cứu.")
+
+        for cot, mien in self._mien_boi_canh.items():
+            mau[cot] = mau[cot].where(mau[cot].isin(mien))
 
         mau["is_ksi"] = mau["casualty_severity"].isin(self._ma_ksi).astype("int8")
         mau["nhom_tuoi"] = pd.Categorical(
