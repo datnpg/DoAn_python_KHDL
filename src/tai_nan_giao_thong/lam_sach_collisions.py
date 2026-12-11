@@ -1,4 +1,6 @@
+"""Làm sạch bảng vụ tai nạn và chọn các cột phục vụ ghép bảng."""
 
+import logging
 from typing import Any
 
 import pandas as pd
@@ -21,6 +23,10 @@ _CAU_HINH_CU = {
     "COT_BAT_BUOC_COLLISIONS": "lam_sach.collisions.cot_bat_buoc",
     "COT_PHAN_TICH_COLLISIONS": "lam_sach.collisions.cot_phan_tich",
 }
+_COT_CHUAN_HOA = {
+    "collision_index", "collision_ref_no", "speed_limit", "date", "time", "collision_year",
+}
+_LOGGER = logging.getLogger(__name__)
 
 
 def __getattr__(ten: str) -> Any:
@@ -35,21 +41,37 @@ def chuan_hoa_gioi_han_toc_do(
     *,
     cau_hinh: CauHinh | None = None,
 ) -> pd.Series:
-    """Chuẩn hóa tốc độ về Int64; mã thiếu lấy từ cấu hình.
+    """Đọc giới hạn tốc độ và nhận diện các cách viết của cùng một mã thiếu.
 
-    Mặc định mã -1 được chuyển thành giá trị thiếu. DuLieuError được
-    phát sinh khi gặp giá trị không phải số nguyên hợp lệ.
+    Tham so:
+        s: Cột tốc độ (mph) ở dạng số hoặc chuỗi.
+        cau_hinh: Cấu hình mã thiếu của tốc độ. Giá trị None dùng YAML mặc định.
+
+    Tra ve:
+        Series Int64 giữ nguyên index, các mã thiếu đã cấu hình được thay bằng pd.NA.
+
+    Ngoai le:
+        DuLieuError: Khi giá trị còn lại không phải số nguyên hoặc cấu hình không đọc được.
     """
     c = cau_hinh if cau_hinh is not None else CauHinh()
     ma_thieu = c.lay("lam_sach.collisions.ma_thieu_toc_do")
-    return chuyen_so_nguyen(xu_ly_ma_thieu(s, ma_thieu))
+    toc_do = xu_ly_ma_thieu(s, ma_thieu)
+    ma_dang_so = pd.to_numeric(pd.Series(ma_thieu), errors="coerce").dropna()
+    dang_so = pd.to_numeric(toc_do, errors="coerce")
+    return chuyen_so_nguyen(toc_do.mask(dang_so.isin(ma_dang_so)))
 
 
 def kiem_tra_nam_collisions(df: pd.DataFrame) -> None:
-    """Kiểm tra năm tai nạn khớp với ngày đã chuẩn hóa.
+    """Đối chiếu năm ghi nhận với năm của ngày tai nạn.
 
-    Nếu ngày có giá trị, năm phải tồn tại và khớp với năm của ngày.
-    Ngày thiếu được chấp nhận theo quy tắc nghiệp vụ hiện hành.
+    Tham so:
+        df: Bảng đã chuẩn hóa date sang datetime và collision_year sang số nguyên.
+
+    Tra ve:
+        None. Các dòng thiếu ngày được giữ để phân tích các thuộc tính khác.
+
+    Ngoai le:
+        DuLieuError: Khi bảng rỗng, thiếu cột, hoặc có ngày nhưng năm thiếu hay sai.
     """
     kiem_tra_bang(df, ["date", "collision_year"])
     ngay = df["date"]
@@ -67,22 +89,59 @@ def kiem_tra_nam_collisions(df: pd.DataFrame) -> None:
 
 
 class BoLamSachCollisions(BoLamSach):
-    """Bộ làm sạch bảng Collisions, triển khai hợp đồng BoLamSach."""
+    """Chuẩn hóa từng vụ tai nạn trước khi ghép với phương tiện và nạn nhân.
+
+    Tham so:
+        cau_hinh: Quy tắc nhận diện mã thiếu, khóa và định dạng của bảng collisions.
+
+    Tra ve:
+        Đối tượng dùng để làm sạch các bảng vụ tai nạn cùng lược đồ.
+
+    Ngoai le:
+        DuLieuError: Khi cấu hình không cung cấp đủ cột cho quy trình.
+    """
 
     def __init__(self, cau_hinh: CauHinh | None = None) -> None:
-        """Dùng cấu hình được truyền vào hoặc cấu hình YAML mặc định."""
+        """Kiểm tra cấu hình đầu vào của bộ làm sạch.
+
+        Tham so:
+            cau_hinh: Đối tượng CauHinh. Giá trị None dùng cấu hình mặc định.
+
+        Tra ve:
+            None.
+
+        Ngoai le:
+            DuLieuError: Khi YAML không hợp lệ hoặc loại bỏ cột cần chuẩn hóa.
+        """
         self._cau_hinh = cau_hinh if cau_hinh is not None else CauHinh()
+        self._cot_bat_buoc = self._cau_hinh.lay("lam_sach.collisions.cot_bat_buoc")
+        thieu = _COT_CHUAN_HOA.difference(self._cot_bat_buoc)
+        if thieu:
+            raise DuLieuError(
+                "lam_sach.collisions.cot_bat_buoc thiếu cột cần chuẩn hóa: "
+                + ", ".join(sorted(thieu))
+            )
 
     def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Trả về bảng đã làm sạch, không thay đổi dữ liệu đầu vào.
+        """Chuẩn hóa mã định danh, tốc độ, ngày, giờ và năm trên bản sao.
 
-        Bảo toàn số dòng, thứ tự dòng, index và các cột hiện có.
-        Phát sinh DuLieuError khi dữ liệu vi phạm quy tắc làm sạch.
+        Tham so:
+            df: Bảng vụ tai nạn có các cột bắt buộc và khóa theo YAML.
+
+        Tra ve:
+            Bảng mới giữ nguyên số dòng, index, thứ tự và các cột ngoài phạm vi xử lý.
+
+        Ngoai le:
+            DuLieuError: Khi bảng rỗng, thiếu cột, khóa thiếu hoặc trùng, giá trị
+                không chuyển được sang kiểu yêu cầu, hoặc năm mâu thuẫn với ngày.
         """
         c = self._cau_hinh
 
         # 1. Kiểm tra cấu trúc bảng.
-        kiem_tra_bang(df, c.lay("lam_sach.collisions.cot_bat_buoc"))
+        if not isinstance(df, pd.DataFrame) or not df.columns.is_unique:
+            raise DuLieuError("Cần một DataFrame có tên cột duy nhất cho bảng collisions.")
+        _LOGGER.info("Bắt đầu làm sạch collisions: so_dong_vao=%d", len(df))
+        kiem_tra_bang(df, self._cot_bat_buoc)
 
         # 2. Sao chép dữ liệu để bảo toàn bảng gốc.
         ket_qua = df.copy()
@@ -94,31 +153,36 @@ class BoLamSachCollisions(BoLamSach):
                 ket_qua[cot], ma_thieu
             )
 
-        # 4. Kiểm tra tính toàn vẹn của khóa chính.
-        kiem_tra_khoa(ket_qua, c.lay("lam_sach.collisions.khoa"))
-
-        # 5. Chuẩn hóa giới hạn tốc độ.
+        # 4. Chuẩn hóa giới hạn tốc độ.
         ket_qua["speed_limit"] = chuan_hoa_gioi_han_toc_do(
             ket_qua["speed_limit"], cau_hinh=c
         )
 
-        # 6. Chuẩn hóa ngày.
+        # 5. Chuẩn hóa ngày.
         ket_qua["date"] = chuan_hoa_ngay(
             ket_qua["date"], c.lay("lam_sach.collisions.dinh_dang_ngay")
         )
 
-        # 7. Chuẩn hóa giờ.
+        # 6. Chuẩn hóa giờ.
         ket_qua["time"] = chuan_hoa_gio(
             ket_qua["time"], c.lay("lam_sach.collisions.dinh_dang_gio")
         )
 
-        # 8. Chuẩn hóa năm và kiểm tra tính nhất quán với ngày.
+        # 7. Chuẩn hóa năm và kiểm tra tính nhất quán với ngày.
         ket_qua["collision_year"] = chuyen_so_nguyen(
             ket_qua["collision_year"]
         )
         kiem_tra_nam_collisions(ket_qua)
 
-        # 9. Trả về bảng đầy đủ đã làm sạch.
+        # Khóa tùy chỉnh có thể chứa cột vừa đổi kiểu hoặc vừa xử lý mã thiếu.
+        kiem_tra_khoa(ket_qua, c.lay("lam_sach.collisions.khoa"))
+
+        so_ma_thieu = (df["speed_limit"].notna() & ket_qua["speed_limit"].isna()).sum()
+        _LOGGER.info(
+            "Đã làm sạch collisions: so_dong_ra=%d so_dong_bi_loai=%d "
+            "so_ma_toc_do_chuyen_thieu=%d (mã thiếu theo cấu hình)",
+            len(ket_qua), len(df) - len(ket_qua), so_ma_thieu,
+        )
         return ket_qua
 
 
@@ -127,9 +191,17 @@ def lam_sach_collisions(
     *,
     cau_hinh: CauHinh | None = None,
 ) -> pd.DataFrame:
-    """Giao diện tương thích với notebook và module ghép bảng cũ.
+    """Làm sạch các vụ tai nạn qua BoLamSachCollisions.
 
-    Quy trình xử lý chỉ được triển khai trong BoLamSachCollisions.
+    Tham so:
+        df: Bảng vụ tai nạn cần chuẩn hóa.
+        cau_hinh: Cấu hình tùy chọn cho bộ làm sạch.
+
+    Tra ve:
+        Bản sao đã chuẩn hóa giữ nguyên số dòng và thứ tự.
+
+    Ngoai le:
+        DuLieuError: Khi dữ liệu hoặc cấu hình vi phạm quy tắc của bộ làm sạch.
     """
     return BoLamSachCollisions(cau_hinh=cau_hinh).lam_sach(df)
 
@@ -139,10 +211,17 @@ def chon_thuoc_tinh_collisions(
     *,
     cau_hinh: CauHinh | None = None,
 ) -> pd.DataFrame:
-    """Trả về bản sao các cột nghiên cứu theo thứ tự trong YAML.
+    """Chọn các cột vụ tai nạn phục vụ phân tích và ghép bảng.
 
-    Cấu hình mặc định chọn 13 thuộc tính. Phát sinh DuLieuError khi
-    bảng rỗng hoặc thiếu cột nghiên cứu.
+    Tham so:
+        df: Bảng vụ tai nạn đã làm sạch.
+        cau_hinh: Cấu hình chứa danh sách cột phân tích theo thứ tự cần xuất.
+
+    Tra ve:
+        Bản sao của các cột đã chọn, giữ nguyên index.
+
+    Ngoai le:
+        DuLieuError: Khi bảng rỗng, thiếu cột nghiên cứu hoặc cấu hình không đọc được.
     """
     c = cau_hinh if cau_hinh is not None else CauHinh()
     cac_cot = c.lay("lam_sach.collisions.cot_phan_tich")

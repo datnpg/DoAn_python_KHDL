@@ -1,5 +1,6 @@
 """Kiểm thử bộ làm sạch Collisions, cấu hình và giao diện tương thích."""
 
+import logging
 from pathlib import Path
 
 import pandas as pd
@@ -76,8 +77,8 @@ def tao_cau_hinh(tmp_path):
 
 # 2. Kiểm thử các hàm hỗ trợ.
 def test_chuan_hoa_gioi_han_toc_do():
-    s = pd.Series([30, -1, 60, "-1", pd.NA])
-    mong_doi = pd.Series([30, pd.NA, 60, pd.NA, pd.NA], dtype="Int64")
+    s = pd.Series([30, -1, 60, "-1", pd.NA, " -1.0 ", -1.0, "30.0", "99.0"])
+    mong_doi = pd.Series([30, pd.NA, 60, pd.NA, pd.NA, pd.NA, pd.NA, 30, pd.NA], dtype="Int64")
     pd.testing.assert_series_equal(chuan_hoa_gioi_han_toc_do(s), mong_doi)
 
 
@@ -184,6 +185,22 @@ def test_lam_sach_bang_rong(bo_lam_sach):
         bo_lam_sach.lam_sach(pd.DataFrame())
 
 
+def test_lam_sach_cot_khoa_toan_thieu(collisions_mau, bo_lam_sach):
+    df = collisions_mau.assign(collision_index=pd.NA)
+    with pytest.raises(DuLieuError, match="thiếu"):
+        bo_lam_sach.lam_sach(df)
+
+
+def test_lam_sach_nhat_ky_dem_ma_moi_chuyen(collisions_mau, bo_lam_sach, caplog):
+    df = collisions_mau.assign(speed_limit=["-1.0", pd.NA, "30"])
+    with caplog.at_level(logging.INFO, logger=module.__name__):
+        bo_lam_sach.lam_sach(df)
+    assert "so_dong_vao=3" in caplog.text
+    assert "so_dong_ra=3" in caplog.text
+    assert "so_dong_bi_loai=0" in caplog.text
+    assert "so_ma_toc_do_chuyen_thieu=1" in caplog.text
+
+
 @pytest.mark.parametrize("cot", COT_BAT_BUOC_MONG_DOI)
 def test_lam_sach_thieu_cot(collisions_mau, bo_lam_sach, cot):
     with pytest.raises(DuLieuError):
@@ -243,6 +260,15 @@ def test_cau_hinh_toc_do_tuy_chinh(collisions_mau, tao_cau_hinh):
     assert BoLamSachCollisions().lam_sach(collisions_mau).loc[0, "speed_limit"] == 999
 
 
+def test_chuan_hoa_toc_do_ma_thieu_van_ban_va_so(tao_cau_hinh):
+    c = tao_cau_hinh(ma_thieu_toc_do=["999", "UNKNOWN", -9.5])
+    toc_do = pd.Series(["999.0", "unknown", 99, 60, "-9.50"])
+    pd.testing.assert_series_equal(
+        chuan_hoa_gioi_han_toc_do(toc_do, cau_hinh=c),
+        pd.Series([pd.NA, pd.NA, 99, 60, pd.NA], dtype="Int64"),
+    )
+
+
 def test_cau_hinh_dinh_dang_tuy_chinh(collisions_mau, tao_cau_hinh):
     c = tao_cau_hinh(dinh_dang_ngay="%Y-%m-%d", dinh_dang_gio="%H.%M")
     collisions_mau["date"] = ["2024-10-03", "2025-11-29", "2024-04-20"]
@@ -272,12 +298,28 @@ def test_cau_hinh_khoa_chinh(collisions_mau, tao_cau_hinh):
         BoLamSachCollisions().lam_sach(collisions_mau)
 
 
+@pytest.mark.parametrize("toc_do, loi", [("30.0", "trùng"), ("99.0", "thiếu")])
+def test_kiem_tra_khoa_sau_chuan_hoa(collisions_mau, tao_cau_hinh, toc_do, loi):
+    c = tao_cau_hinh(khoa=["collision_index", "speed_limit"])
+    df = collisions_mau.assign(speed_limit=[30, toc_do, 60])
+    df.loc[1, "collision_index"] = df.loc[0, "collision_index"]
+    with pytest.raises(DuLieuError, match=loi):
+        BoLamSachCollisions(c).lam_sach(df)
+
+
 def test_cau_hinh_cot_bat_buoc(collisions_mau, tao_cau_hinh):
     c = tao_cau_hinh(cot_bat_buoc=COT_BAT_BUOC_MONG_DOI + ["road_type"])
     df = collisions_mau.drop(columns=["road_type"])
     with pytest.raises(DuLieuError):
         BoLamSachCollisions(c).lam_sach(df)
     assert len(BoLamSachCollisions().lam_sach(df)) == len(df)
+
+
+@pytest.mark.parametrize("cot", COT_BAT_BUOC_MONG_DOI)
+def test_cau_hinh_thieu_cot_thuat_toan_can(tao_cau_hinh, cot):
+    c = tao_cau_hinh(cot_bat_buoc=[ten for ten in COT_BAT_BUOC_MONG_DOI if ten != cot])
+    with pytest.raises(DuLieuError, match=cot):
+        BoLamSachCollisions(c)
 
 
 def test_cau_hinh_cot_phan_tich(collisions_mau, tao_cau_hinh):
