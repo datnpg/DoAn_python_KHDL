@@ -55,6 +55,8 @@ def chuan_hoa_gioi_han_toc_do(
     """
     c = cau_hinh if cau_hinh is not None else CauHinh()
     ma_thieu = c.lay("lam_sach.collisions.ma_thieu_toc_do")
+    if not isinstance(ma_thieu, list) or any(type(x) not in (str, int, float) for x in ma_thieu):
+        raise DuLieuError("ma_thieu_toc_do phải là danh sách các mã số hoặc chuỗi.")
     toc_do = xu_ly_ma_thieu(s, ma_thieu)
     ma_dang_so = pd.to_numeric(pd.Series(ma_thieu), errors="coerce").dropna()
     dang_so = pd.to_numeric(toc_do, errors="coerce")
@@ -225,5 +227,9 @@ def chon_thuoc_tinh_collisions(
     """
     c = cau_hinh if cau_hinh is not None else CauHinh()
     cac_cot = c.lay("lam_sach.collisions.cot_phan_tich")
+    if not isinstance(df, pd.DataFrame) or not df.columns.is_unique:
+        raise DuLieuError("Cần một DataFrame có tên cột duy nhất cho bảng collisions.")
+    if len(set(cac_cot)) != len(cac_cot):
+        raise DuLieuError("cot_phan_tich của bảng collisions có tên cột trùng.")
     kiem_tra_bang(df, cac_cot)
     return df[cac_cot].copy()

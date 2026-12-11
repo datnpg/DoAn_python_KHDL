@@ -225,6 +225,29 @@ def test_bang_thong_ke_va_chuan_hoa(df_mau: pd.DataFrame) -> None:
     assert bang.loc["26–45", "delta_chuan_hoa_pp"] == 0
 
 
+@pytest.mark.parametrize("cot, gia_tri", [
+    ("speed_limit", -1), ("speed_limit", 99), ("speed_limit", float("inf")),
+    ("speed_limit", 31), ("casualty_class", 0), ("casualty_class", 2.5),
+])
+def test_ma_ngoai_mien_chi_loai_khoi_phan_tang(df_mau, cot, gia_tri):
+    df = df_mau.copy()
+    df[cot] = df[cot].astype(float)
+    df.loc[df.index[0], cot] = gia_tri
+    kq = PhanTichDoTuoi().phan_tich(df, nguong_chinh=2)
+    assert len(kq["df_mau"]) == len(df)
+    assert pd.isna(kq["df_mau"].iloc[0][cot])
+    assert kq["bang_n"].to_numpy().sum() == len(df) - 1
+    assert kq["so_nan_nhan_giu"] == len(df) - 1
+
+
+def test_mien_khac_nhau_cua_cung_ma(df_mau, cau_hinh_mau):
+    df = df_mau.assign(police_force=99)
+    df.loc[df.index[0], "police_force"] = 100
+    mau = PhanTichDoTuoi(cau_hinh_mau).chuan_bi_du_lieu(df)
+    assert mau.police_force.isna().sum() == 1
+    assert mau.police_force.eq(99).sum() == len(df) - 1
+
+
 def test_mau_chung_va_o_trong(df_mau: pd.DataFrame) -> None:
     """Phân biệt ô vắng, tỷ lệ 0% và quan sát thiếu bối cảnh khi chuẩn hóa."""
     thieu_tang = (df_mau["casualty_class"] == 2) & (df_mau["age_of_casualty"] == 8)

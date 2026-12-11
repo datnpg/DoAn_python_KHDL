@@ -1,0 +1,4 @@
+collision_index,vehicle_reference,casualty_reference,collision_year,casualty_severity,age_of_casualty,age_band_of_casualty,sex_of_casualty,car_passenger
+" 2024A ",1,01,2024,2,30,6,-1,0
+" 2024A ",1,01,2024,2,30,6,-1,0
+2024A,2,02,2024,3,40,7,1,1
