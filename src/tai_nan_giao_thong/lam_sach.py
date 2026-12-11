@@ -5,6 +5,7 @@ from .cau_hinh import CauHinh
 from .lam_sach_collisions import BoLamSachCollisions
 from .lam_sach_vehicles import BoLamSachVehicle
 from .lam_sach_casualties import BoLamSachCasualty
+from .thong_ke_lam_sach import ThongKeLamSach
 
 def nhan_dien_bang(df: pd.DataFrame) -> str:
     """Nhan dien loai bang dua tren cac cot dac trung.
@@ -60,16 +61,43 @@ def nhan_dien_bang(df: pd.DataFrame) -> str:
 
     return bang_phu_hop[0]
 
-def lam_sach(
-    df: pd.DataFrame,
-    *,
-    cau_hinh: CauHinh | None = None,
-) -> pd.DataFrame:
+class BoLamSachTuDong(BoLamSach):
+    """Chọn bộ làm sạch theo các cột đặc trưng của bảng.
+
+    Tham so:
+        cau_hinh: Quy tắc dùng chung cho các bảng.
+    Tra ve:
+        Bộ điều phối tái sử dụng được với cùng cấu hình.
+    Ngoai le:
+        DuLieuError: Khi phương thức lam_sach gặp bảng không hợp lệ.
+    """
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        self._cau_hinh = cau_hinh
+
+    def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Nhận diện và làm sạch một bảng STATS19.
+
+        Tham so:
+            df: Bảng nguồn.
+        Tra ve:
+            Bản sao đã làm sạch theo cấu hình.
+        Ngoai le:
+            DuLieuError: Khi bảng không xác định hoặc vi phạm quy tắc làm sạch.
+        """
+        cac_lop = {
+            "collisions": BoLamSachCollisions,
+            "vehicles": BoLamSachVehicle,
+            "casualties": BoLamSachCasualty,
+        }
+        return cac_lop[nhan_dien_bang(df)](self._cau_hinh).lam_sach(df)
+
+
+def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
     """Tu dong nhan dien va lam sach bang du lieu.
 
     Tham so:
         df: Bang du lieu can lam sach.
-        cau_hinh: Cau hinh tuy chinh, neu co.
 
     Tra ve:
         DataFrame da duoc lam sach.
@@ -77,16 +105,19 @@ def lam_sach(
     Ngoai le:
         DuLieuError: Khi du lieu khong hop le.
     """
-    ten_bang = nhan_dien_bang(df)
+    return BoLamSachTuDong(CauHinh()).lam_sach(df)
 
-    cau_hinh = cau_hinh if cau_hinh is not None else CauHinh()
 
-    cac_lop_lam_sach: dict[str, type[BoLamSach]] = {
-        "collisions": BoLamSachCollisions,
-        "vehicles": BoLamSachVehicle,
-        "casualties": BoLamSachCasualty,
-    }
+def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
+    """Đếm các thao tác quan sát được trên cùng một bảng STATS19.
 
-    bo_lam_sach = cac_lop_lam_sach[ten_bang](cau_hinh)
-
-    return bo_lam_sach.lam_sach(df)
+    Tham so:
+        truoc: Bảng nguồn trước làm sạch.
+        sau: Bảng đã làm sạch hoặc bảng chọn cột còn giữ khóa.
+    Tra ve:
+        Bốn số đếm về ô thiếu, dòng trùng, định dạng và danh mục.
+    Ngoai le:
+        DuLieuError: Khi không thể ghép khóa hoặc giải thích thay đổi.
+    """
+    ten = nhan_dien_bang(truoc)
+    return ThongKeLamSach(CauHinh(), ten).dem(truoc, sau)
