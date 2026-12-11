@@ -149,11 +149,14 @@ def test_lam_sach_goi_dung_lop(ten_lop, du_lieu):
         "src.tai_nan_giao_thong.lam_sach." + ten_lop
     )
 
-    with patch(duong_dan) as lop_lam_sach:
+    with (
+        patch(duong_dan) as lop_lam_sach,
+        patch("src.tai_nan_giao_thong.lam_sach.CauHinh", return_value=cau_hinh),
+    ):
         doi_tuong = lop_lam_sach.return_value
         doi_tuong.lam_sach.return_value = df_clean
 
-        ket_qua = lam_sach(df, cau_hinh=cau_hinh)
+        ket_qua = lam_sach(df)
 
         lop_lam_sach.assert_called_once_with(cau_hinh)
         doi_tuong.lam_sach.assert_called_once()

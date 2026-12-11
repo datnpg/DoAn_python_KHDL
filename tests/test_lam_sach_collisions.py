@@ -10,6 +10,7 @@ import yaml
 from src.tai_nan_giao_thong import lam_sach_collisions as module
 from src.tai_nan_giao_thong.cau_hinh import CauHinh
 from src.tai_nan_giao_thong.lop_co_so import BoLamSach, DuLieuError
+from src.tai_nan_giao_thong.thong_ke_lam_sach import ThongKeLamSach
 from src.tai_nan_giao_thong.lam_sach_collisions import (
     BoLamSachCollisions,
     chon_thuoc_tinh_collisions,
@@ -185,6 +186,27 @@ def test_lam_sach_bang_rong(bo_lam_sach):
         bo_lam_sach.lam_sach(pd.DataFrame())
 
 
+def test_ten_cot_trung(collisions_mau, bo_lam_sach):
+    df = pd.concat([collisions_mau, collisions_mau[["speed_limit"]]], axis=1)
+    with pytest.raises(DuLieuError, match="duy nhất"):
+        bo_lam_sach.lam_sach(df)
+    with pytest.raises(DuLieuError, match="duy nhất"):
+        chon_thuoc_tinh_collisions(df)
+
+
+def test_cau_hinh_cot_xuat_trung(collisions_mau, tao_cau_hinh):
+    c = tao_cau_hinh(cot_phan_tich=["collision_index", "collision_index"])
+    with pytest.raises(DuLieuError, match="trùng"):
+        chon_thuoc_tinh_collisions(collisions_mau, cau_hinh=c)
+
+
+@pytest.mark.parametrize("ma_thieu", ["99", None, [True], [{}]])
+def test_cau_hinh_ma_thieu_sai_kieu(tao_cau_hinh, ma_thieu):
+    c = tao_cau_hinh(ma_thieu_toc_do=ma_thieu)
+    with pytest.raises(DuLieuError, match="ma_thieu_toc_do"):
+        chuan_hoa_gioi_han_toc_do(pd.Series([30]), cau_hinh=c)
+
+
 def test_lam_sach_cot_khoa_toan_thieu(collisions_mau, bo_lam_sach):
     df = collisions_mau.assign(collision_index=pd.NA)
     with pytest.raises(DuLieuError, match="thiếu"):
@@ -313,6 +335,15 @@ def test_cau_hinh_cot_bat_buoc(collisions_mau, tao_cau_hinh):
     with pytest.raises(DuLieuError):
         BoLamSachCollisions(c).lam_sach(df)
     assert len(BoLamSachCollisions().lam_sach(df)) == len(df)
+
+
+def test_doi_chieu_khoa_tuy_chinh_da_doi_dinh_dang(collisions_mau, tao_cau_hinh):
+    c = tao_cau_hinh(khoa=["collision_index", "speed_limit", "time", "date", "collision_year"])
+    df = collisions_mau.assign(speed_limit=["30", 40, 60])
+    sau = BoLamSachCollisions(c).lam_sach(df).iloc[::-1]
+    assert ThongKeLamSach(c, "collisions").dem(df, sau) == {
+        "gia_tri_thieu": 0, "ban_ghi_trung": 0, "kieu_sai": 2, "danh_muc_chuan_hoa": 0,
+    }
 
 
 @pytest.mark.parametrize("cot", COT_BAT_BUOC_MONG_DOI)
