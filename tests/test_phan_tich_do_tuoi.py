@@ -47,12 +47,23 @@ def df_mau() -> pd.DataFrame:
 
 
 @pytest.fixture
-def cau_hinh_mau(tmp_path: Path) -> CauHinh:
-    """Đổi mã thương tích, bối cảnh, nhóm tham chiếu và ngưỡng trong YAML."""
+def du_lieu_yaml() -> dict:
+    """Đọc một bản cấu hình độc lập cho mỗi ca kiểm thử."""
     root = Path(__file__).resolve().parents[1]
-    du_lieu = yaml.safe_load(
-        (root / "cau_hinh.yaml").read_text(encoding="utf-8")
-    )
+    return yaml.safe_load((root / "cau_hinh.yaml").read_text(encoding="utf-8"))
+
+
+def _ghi_cau_hinh(tmp_path: Path, du_lieu: dict) -> CauHinh:
+    """Nạp cấu hình qua tệp YAML tạm như khi chạy phân tích."""
+    tep = tmp_path / "cau_hinh.yaml"
+    tep.write_text(yaml.safe_dump(du_lieu, allow_unicode=True), encoding="utf-8")
+    return CauHinh(tep)
+
+
+@pytest.fixture
+def cau_hinh_mau(tmp_path: Path, du_lieu_yaml: dict) -> CauHinh:
+    """Đổi mã thương tích, bối cảnh, nhóm tham chiếu và ngưỡng trong YAML."""
+    du_lieu = du_lieu_yaml
     du_lieu["phan_tich"]["ma_ksi"] = [7]
     du_lieu["phan_tich"]["nam_bat_dau"] = 2023
     du_lieu["lam_sach"]["casualties"]["ma_thuong_tich"] = {7: "Serious", 1: "Fatal", 3: "Slight"}
@@ -64,9 +75,36 @@ def cau_hinh_mau(tmp_path: Path) -> CauHinh:
         random_state=42,
         nhom_tham_chieu="16–25",
     )
-    tep = tmp_path / "cau_hinh.yaml"
-    tep.write_text(yaml.safe_dump(du_lieu, allow_unicode=True), encoding="utf-8")
-    return CauHinh(tep)
+    return _ghi_cau_hinh(tmp_path, du_lieu)
+
+
+@pytest.mark.parametrize("cot", ["casualty_severity", "is_ksi", "nhom_tuoi", "collision_index"])
+def test_phan_tich_do_tuoi_cot_boi_canh_khong_hop_le(
+    tmp_path: Path, du_lieu_yaml: dict, cot: str,
+) -> None:
+    """Báo tên cột ngay khi cấu hình dùng khóa, nhóm tuổi hoặc kết quả KSI làm bối cảnh."""
+    du_lieu_yaml["phan_tich"]["tuoi_nan_nhan"]["cot_boi_canh"] = [
+        "casualty_class", cot, "collision_year",
+    ]
+    cau_hinh = _ghi_cau_hinh(tmp_path, du_lieu_yaml)
+    with pytest.raises(DuLieuError, match=cot):
+        PhanTichDoTuoi(cau_hinh)
+
+
+def test_phan_tich_do_tuoi_thieu_khoang_tuoi(tmp_path: Path, du_lieu_yaml: dict) -> None:
+    """Báo mã 10 bị thiếu trước khi lọc mất các nạn nhân từ 66 đến 75 tuổi."""
+    del du_lieu_yaml["lam_sach"]["casualties"]["nhom_tuoi"][10]
+    cau_hinh = _ghi_cau_hinh(tmp_path, du_lieu_yaml)
+    with pytest.raises(DuLieuError, match=r"thiếu.*\b10\b"):
+        PhanTichDoTuoi(cau_hinh)
+
+
+def test_phan_tich_do_tuoi_thua_khoang_tuoi(tmp_path: Path, du_lieu_yaml: dict) -> None:
+    """Báo mã khoảng tuổi chưa có nhãn hoặc nhóm gộp."""
+    du_lieu_yaml["lam_sach"]["casualties"]["nhom_tuoi"][12] = [121, 125]
+    cau_hinh = _ghi_cau_hinh(tmp_path, du_lieu_yaml)
+    with pytest.raises(DuLieuError, match=r"thừa.*\b12\b"):
+        PhanTichDoTuoi(cau_hinh)
 
 
 def test_chuan_bi_mau_va_tao_ksi(df_mau: pd.DataFrame) -> None:
@@ -120,6 +158,12 @@ def test_thieu_cot_va_khoa_khong_hop_le(df_mau: pd.DataFrame) -> None:
     thieu.loc[0, "collision_index"] = pd.NA
     with pytest.raises(DuLieuError):
         PhanTichDoTuoi().chuan_bi_du_lieu(thieu)
+
+
+def test_phan_tich_bang_rong(df_mau: pd.DataFrame) -> None:
+    """Bảng có đủ cột nhưng không có dòng phải báo lỗi ngay từ bước chuẩn bị."""
+    with pytest.raises(DuLieuError, match="rỗng"):
+        PhanTichDoTuoi().phan_tich(df_mau.iloc[:0])
 
 
 def test_nhom_vang_trong_toan_mau(df_mau: pd.DataFrame) -> None:
@@ -176,7 +220,8 @@ def test_bang_thong_ke_va_chuan_hoa(df_mau: pd.DataFrame) -> None:
     delta_chuan = 100 * 52 / 92 - 50
     assert bang.loc["0–15", "delta_tho_pp"] == pytest.approx(delta_tho)
     assert bang.loc["0–15", "delta_chuan_hoa_pp"] == pytest.approx(delta_chuan)
-    assert bang.loc["0–15", "thay_doi_do_lon_pp"] == pytest.approx(abs(delta_chuan) - abs(delta_tho))
+    thay_doi_do_lon = abs(delta_chuan) - abs(delta_tho)
+    assert bang.loc["0–15", "thay_doi_do_lon_pp"] == pytest.approx(thay_doi_do_lon)
     assert bang.loc["26–45", "delta_chuan_hoa_pp"] == 0
 
 
@@ -196,7 +241,9 @@ def test_mau_chung_va_o_trong(df_mau: pd.DataFrame) -> None:
     bang = kq["bang_ket_qua_chinh"]
     assert bang.loc["66+", "ty_le_ksi_tho_toan_mau_pct"] == pytest.approx(100 * 8 / 24)
     assert bang.loc["66+", "ty_le_ksi_tho_cung_mau_pct"] == 100
-    pd.testing.assert_series_equal(bang["delta_tho_pp"], bang["delta_chuan_hoa_pp"], check_names=False)
+    pd.testing.assert_series_equal(
+        bang["delta_tho_pp"], bang["delta_chuan_hoa_pp"], check_names=False,
+    )
 
 
 def test_do_nhay_nguong(df_mau: pd.DataFrame) -> None:
