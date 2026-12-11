@@ -17,6 +17,7 @@ duong_dan:
   collisions: data/raw/dft-road-casualty-statistics-collision-last-5-years.csv
   vehicles: data/raw/dft-road-casualty-statistics-vehicle-last-5-years.csv
   casualties: data/raw/dft-road-casualty-statistics-casualty-last-5-years.csv
+  collisions_sach: data/interim/collisions_clean.csv
 
   bang_gop: data/processed/bang_gop.csv
 
@@ -87,7 +88,8 @@ lam_sach:
        road_surface_conditions, urban_or_rural_area, date, time]
 
     ma_thieu_dinh_danh: ["", -1]
-    ma_thieu_toc_do: [-1]
+    # DfT: -1 = thiếu/ngoài miền, 99 = người tự khai không biết tốc độ.
+    ma_thieu_toc_do: [-1, 99]
     dinh_dang_ngay: "%d/%m/%Y"
     dinh_dang_gio: "%H:%M"
 

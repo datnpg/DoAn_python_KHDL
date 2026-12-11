@@ -56,7 +56,17 @@ def __getattr__(ten: str) -> Any:
 
 
 class KetQuaDoTuoi(TypedDict):
-    """Các bảng và chỉ số do quy trình phân tích độ tuổi trả về."""
+    """Mô tả kết quả trả về của PhanTichDoTuoi.phan_tich.
+
+    Tham so:
+        Các trường bên dưới lưu mẫu nạn nhân, các bảng thống kê và chỉ số giữ mẫu.
+
+    Tra ve:
+        Từ điển có các bảng theo nhóm tuổi, theo bối cảnh và theo ngưỡng cỡ mẫu.
+
+    Ngoai le:
+        Kiểu từ điển này chỉ khai báo cấu trúc dữ liệu.
+    """
 
     df_mau: pd.DataFrame
     bang_11_nhom: pd.DataFrame
@@ -75,10 +85,31 @@ class KetQuaDoTuoi(TypedDict):
 
 
 class PhanTichDoTuoi:
-    """Phân tích nạn nhân trên bảng ghép theo các quy tắc trong cấu hình chung."""
+    """Tính tỷ lệ KSI theo tuổi nạn nhân và so sánh các nhóm trong cùng bối cảnh.
+
+    Tham so:
+        cau_hinh: Cấu hình nhóm tuổi, mã thương tích, năm và quy tắc phân tầng.
+            Khi bỏ qua, lớp đọc cấu hình mặc định của dự án.
+
+    Tra ve:
+        Đối tượng dùng để phân tích các bảng ghép theo cùng một cấu hình.
+
+    Ngoai le:
+        DuLieuError: Khi không đọc được cấu hình hoặc các quy tắc mâu thuẫn.
+    """
 
     def __init__(self, cau_hinh: CauHinh | None = None) -> None:
-        """Nạp cấu hình tuổi, bối cảnh và KSI. Cấu hình sai gây DuLieuError."""
+        """Đọc và kiểm tra quy tắc trước khi nhận bảng nạn nhân.
+
+        Tham so:
+            cau_hinh: Đối tượng CauHinh đã nạp. Giá trị None dùng cấu hình mặc định.
+
+        Tra ve:
+            None.
+
+        Ngoai le:
+            DuLieuError: Khi mã tuổi, mã KSI, giới hạn tuổi hoặc cột bối cảnh sai.
+        """
         c = CauHinh() if cau_hinh is None else cau_hinh
         self._cfg = c.lay(KHOA_TUOI)
         self._khoa = c.lay(f"{KHOA_CASUALTIES}.khoa")
@@ -93,8 +124,12 @@ class PhanTichDoTuoi:
         self._nhom = self._cfg["nhom_tuoi"]
         self._tham_chieu = self._cfg["nhom_tham_chieu"]
 
-        if set(self._boi_canh) & {*self._khoa, "is_ksi", "nhom_tuoi"}:
-            raise DuLieuError("Biến bối cảnh trùng khóa hoặc biến kết quả.")
+        cot_trung = set(self._boi_canh) & {*self._khoa, "nhom_tuoi", "is_ksi", "casualty_severity"}
+        if cot_trung:
+            raise DuLieuError(
+                "Cột bối cảnh trùng khóa, nhóm tuổi hoặc biến xác định KSI: "
+                + ", ".join(sorted(cot_trung))
+            )
         if (not isinstance(self._thuong_tich, dict)
                 or not all(type(ma) is int and isinstance(nhan, str)
                            for ma, nhan in self._thuong_tich.items())
@@ -104,22 +139,37 @@ class PhanTichDoTuoi:
                 or any(type(ma) is not int or ma not in self._thuong_tich for ma in self._ma_ksi)
                 or len(set(self._ma_ksi)) != len(self._ma_ksi)):
             raise DuLieuError("phan_tich.ma_ksi không hợp lệ.")
-        if (not isinstance(self._khoang_tuoi, dict)
-                or not self._khoang_tuoi
-                or not self._khoang_tuoi.keys() <= self._cfg["gop_nhom_tuoi"].keys()
-                or any(not isinstance(v, list) or len(v) != 2
-                       or not all(type(x) is int for x in v) or v[0] > v[1]
-                       for v in self._khoang_tuoi.values())):
+        if not isinstance(self._khoang_tuoi, dict):
+            raise DuLieuError("lam_sach.casualties.nhom_tuoi phải là bảng mã khoảng tuổi.")
+        # CauHinh đã đối chiếu các mã của bảng nhãn với bảng gộp nhóm.
+        ma_nhom_goc = self._cfg["nhan_nhom_tuoi"].keys()
+        ma_khoang = self._khoang_tuoi.keys()
+        if ma_khoang != ma_nhom_goc:
+            raise DuLieuError(
+                f"lam_sach.casualties.nhom_tuoi có mã thiếu {sorted(ma_nhom_goc - ma_khoang)} "
+                f"và mã thừa {sorted(ma_khoang - ma_nhom_goc, key=str)}."
+            )
+        if any(not isinstance(v, list) or len(v) != 2
+               or not all(type(x) is int for x in v) or v[0] > v[1]
+               for v in self._khoang_tuoi.values()):
             raise DuLieuError("Khoảng tuổi phải có hai cận hợp lệ cho từng mã nhóm tuổi.")
         if (type(self._tuoi_min) is not int or type(self._tuoi_max) is not int
                 or self._tuoi_min > self._tuoi_max):
             raise DuLieuError("Giới hạn tuổi nạn nhân không hợp lệ.")
 
     def chuan_bi_du_lieu(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Lọc tuổi, mã nhóm, mức thương tích và năm hợp lệ trên bản sao của bảng ghép.
+        """Lọc nạn nhân theo tuổi, mã nhóm tuổi, mức thương tích và năm nghiên cứu.
 
-        Mỗi dòng trả về là một nạn nhân, có thêm cờ is_ksi và nhóm tuổi gộp.
-        Bảng sai cấu trúc, khóa thiếu hoặc trùng và mẫu rỗng gây DuLieuError.
+        Tham so:
+            df: Bảng ghép có khóa nạn nhân, năm, tuổi, mã nhóm tuổi, thương tích và bối cảnh.
+
+        Tra ve:
+            Bảng mới có một dòng cho mỗi nạn nhân đủ điều kiện, thêm is_ksi và nhom_tuoi.
+            Dòng thiếu bối cảnh vẫn được tính vào thống kê toàn mẫu.
+
+        Ngoai le:
+            DuLieuError: Khi bảng rỗng, sai cấu trúc, khóa thiếu hoặc trùng,
+                hoặc không còn nạn nhân nào đủ điều kiện.
         """
         if not isinstance(df, pd.DataFrame) or not df.columns.is_unique:
             raise DuLieuError("Cần một DataFrame có tên cột duy nhất.")
@@ -152,9 +202,17 @@ class PhanTichDoTuoi:
         return mau
 
     def tinh_ksi_theo_nhom_tuoi(self, mau: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """Trả hai bảng số lượng, tỷ lệ KSI (%) và tỷ trọng theo nhóm tuổi gốc và gộp.
+        """Thống kê nạn nhân và KSI theo nhóm tuổi gốc và nhóm gộp.
 
-        Đầu vào là kết quả chuan_bi_du_lieu. Nhóm vắng có số đếm 0 và tỷ lệ KSI NaN.
+        Tham so:
+            mau: Bảng nạn nhân do chuan_bi_du_lieu trả về.
+
+        Tra ve:
+            Hai bảng theo thứ tự nhóm gốc, nhóm gộp. Tỷ lệ KSI (%) dùng số nạn nhân
+            trong nhóm làm mẫu số. Tỷ trọng (%) dùng toàn mẫu. Nhóm vắng có tỷ lệ KSI NaN.
+
+        Ngoai le:
+            DuLieuError: Khi bảng rỗng hoặc thiếu cột tuổi, thương tích hay cờ KSI.
         """
         kiem_tra_bang(mau, ["age_band_of_casualty", "casualty_severity", "nhom_tuoi", "is_ksi"])
         nhan = self._cfg["nhan_nhom_tuoi"]
@@ -178,9 +236,17 @@ class PhanTichDoTuoi:
         return chi_tiet, gop
 
     def tinh_ksi_cung_boi_canh(self, mau: pd.DataFrame) -> pd.DataFrame:
-        """Đếm nạn nhân, đếm KSI và tính tỷ lệ (%) theo tầng bối cảnh và nhóm tuổi.
+        """Tính tỷ lệ KSI của từng nhóm tuổi trong từng tổ hợp bối cảnh.
 
-        Dòng thiếu bối cảnh chỉ bị loại ở bước này. Nếu mọi dòng đều thiếu, báo DuLieuError.
+        Tham so:
+            mau: Bảng nạn nhân do chuan_bi_du_lieu trả về.
+
+        Tra ve:
+            Bảng có một dòng mỗi tầng đủ thông tin bối cảnh. Mỗi nhóm tuổi có số nạn nhân,
+            số KSI và tỷ lệ KSI (%) trong tầng. Ô có mẫu số bằng 0 có tỷ lệ NaN.
+
+        Ngoai le:
+            DuLieuError: Khi bảng rỗng, thiếu cột hoặc mọi dòng đều thiếu thông tin bối cảnh.
         """
         kiem_tra_bang(mau, [*self._boi_canh, "nhom_tuoi", "is_ksi"])
         nhom = mau.groupby([*self._boi_canh, "nhom_tuoi"], observed=True)["is_ksi"]
@@ -195,11 +261,20 @@ class PhanTichDoTuoi:
     def so_sanh_truoc_sau_chuan_hoa(
         self, tang_du_mau: pd.DataFrame, bang_nhom_tuoi: pd.DataFrame,
     ) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """Trả bảng so sánh theo tuổi và trọng số của các tầng đạt ngưỡng.
+        """So sánh tỷ lệ KSI thô và chuẩn hóa trên cùng mẫu nạn nhân thuộc các tầng được giữ.
 
-        tang_du_mau lấy từ tinh_ksi_cung_boi_canh, mỗi nhóm phải có người ở mỗi tầng.
-        bang_nhom_tuoi là bảng nhóm gộp toàn mẫu. Chênh lệch so với nhóm tham chiếu
-        được tính bằng điểm phần trăm trên cùng tập nạn nhân trước và sau chuẩn hóa.
+        Tham so:
+            tang_du_mau: Các dòng đạt ngưỡng từ bảng tinh_ksi_cung_boi_canh.
+            bang_nhom_tuoi: Bảng nhóm gộp toàn mẫu do tinh_ksi_theo_nhom_tuoi trả về.
+
+        Tra ve:
+            Bảng tỷ lệ (%) và chênh lệch với nhóm tham chiếu (điểm phần trăm), cùng bảng
+            trọng số. Tỷ lệ thô dùng số nạn nhân của nhóm trên các tầng được giữ làm mẫu số.
+            Tỷ lệ chuẩn hóa là trung bình tỷ lệ theo tầng, với trọng số bằng tỷ trọng nạn nhân
+            của mỗi tầng trong mẫu được giữ, dùng chung cho mọi nhóm tuổi.
+
+        Ngoai le:
+            DuLieuError: Khi bảng rỗng, thiếu cột thống kê hoặc có ô tầng × tuổi với số đếm 0.
         """
         kiem_tra_bang(tang_du_mau, ["so_nan_nhan", "so_ksi", "ty_le_ksi_pct"])
         kiem_tra_bang(bang_nhom_tuoi, ["ty_le_ksi_pct"])
@@ -226,11 +301,21 @@ class PhanTichDoTuoi:
         self, df: pd.DataFrame, nguong_chinh: int | None = None,
         nguong_nhay_cam: tuple[int, ...] | list[int] | None = None,
     ) -> KetQuaDoTuoi:
-        """Phân tích bảng ghép và trả số liệu mô tả, chuẩn hóa và độ nhạy theo ngưỡng.
+        """Phân tích bảng ghép theo tuổi và đánh giá độ nhạy khi thay đổi ngưỡng cỡ mẫu.
 
-        Các ngưỡng mặc định lấy từ YAML. DuLieuError báo tham số sai, dữ liệu
-        không hợp lệ hoặc thiếu tầng đạt ngưỡng chính ở tất cả nhóm tuổi.
-        Dùng bootstrap() trên kết quả này khi cần khoảng tin cậy.
+        Tham so:
+            df: Bảng ghép nạn nhân đầu vào của chuan_bi_du_lieu.
+            nguong_chinh: Số nạn nhân tối thiểu của từng nhóm tuổi trong mỗi tầng.
+            nguong_nhay_cam: Các ngưỡng dùng để đánh giá độ nhạy. Hai tham số ngưỡng
+                dùng giá trị trong YAML khi bỏ qua.
+
+        Tra ve:
+            KetQuaDoTuoi gồm mẫu phân tích, các bảng tỷ lệ KSI, chênh lệch với nhóm tham chiếu,
+            trọng số và thống kê số tầng, số nạn nhân được giữ. Có thể truyền kết quả cho
+            bootstrap để tính khoảng tin cậy riêng.
+
+        Ngoai le:
+            DuLieuError: Khi dữ liệu hoặc ngưỡng sai, hoặc không có tầng đạt ngưỡng chính.
         """
         if nguong_chinh is None:
             nguong_chinh = self._cfg["nguong_chinh"]
@@ -293,8 +378,17 @@ class PhanTichDoTuoi:
     ) -> tuple[pd.DataFrame, int]:
         """Ước lượng khoảng tin cậy 95% bằng cách lấy mẫu lại theo vụ tai nạn.
 
-        Dùng kết quả phan_tich của cùng cấu hình. Trả bảng khoảng tin cậy và số lần
-        lặp hợp lệ. Tham số sai hoặc mọi lần lặp đều thiếu ô gây DuLieuError.
+        Tham so:
+            ket_qua_chinh: Kết quả phan_tich của cùng cấu hình.
+            so_lan_bootstrap: Số lần lấy mẫu lại. Mặc định lấy từ YAML.
+            random_state: Hạt giống ngẫu nhiên. Mặc định lấy từ YAML.
+
+        Tra ve:
+            Bảng khoảng tin cậy cho tỷ lệ KSI chuẩn hóa (%), chênh lệch và thay đổi độ lớn
+            chênh lệch (điểm phần trăm), cùng số lần lặp đủ tất cả các ô tầng × tuổi.
+
+        Ngoai le:
+            DuLieuError: Khi số lần lặp hoặc hạt giống sai, hoặc mọi lần lặp đều thiếu ô.
         """
         so_lan = self._cfg["so_lan_bootstrap"] if so_lan_bootstrap is None else so_lan_bootstrap
         if random_state is None:
@@ -351,7 +445,18 @@ class PhanTichDoTuoi:
 def chuan_bi_mau_do_tuoi(
     df: pd.DataFrame, *, cau_hinh: CauHinh | None = None,
 ) -> pd.DataFrame:
-    """Chuẩn bị mẫu qua PhanTichDoTuoi cho các nơi đang gọi hàm cũ."""
+    """Chuẩn bị mẫu nạn nhân qua giao diện hàm.
+
+    Tham so:
+        df: Bảng ghép đầu vào của PhanTichDoTuoi.chuan_bi_du_lieu.
+        cau_hinh: Cấu hình phân tích. Giá trị None dùng cấu hình mặc định.
+
+    Tra ve:
+        Bảng nạn nhân đủ điều kiện với cờ KSI và nhóm tuổi gộp.
+
+    Ngoai le:
+        DuLieuError: Khi bảng hoặc cấu hình sai, hoặc không còn nạn nhân đủ điều kiện.
+    """
     return PhanTichDoTuoi(cau_hinh).chuan_bi_du_lieu(df)
 
 
@@ -361,7 +466,23 @@ def phan_tich_do_tuoi(
     so_lan_bootstrap: int | None = None, random_state: int | None = None,
     *, cau_hinh: CauHinh | None = None,
 ) -> dict[str, pd.DataFrame | int | float]:
-    """Trả cả khoảng tin cậy cho notebook cũ. Dùng PhanTichDoTuoi.phan_tich cho CV43."""
+    """Tính phân tích mô tả và khoảng tin cậy cho notebook dùng giao diện cũ.
+
+    Tham so:
+        df: Bảng ghép nạn nhân đầu vào.
+        nguong_chinh: Cỡ mẫu tối thiểu của từng nhóm tuổi trong mỗi tầng.
+        nguong_nhay_cam: Các ngưỡng cỡ mẫu để so sánh.
+        so_lan_bootstrap: Số lần lấy mẫu lại theo vụ tai nạn.
+        random_state: Hạt giống ngẫu nhiên cho bootstrap.
+        cau_hinh: Cấu hình cung cấp các giá trị mặc định cho tham số bỏ qua.
+
+    Tra ve:
+        Kết quả PhanTichDoTuoi.phan_tich kèm bảng khoảng tin cậy và số lần lặp hợp lệ.
+
+    Ngoai le:
+        DuLieuError: Khi dữ liệu, cấu hình hoặc tham số sai, thiếu tầng đạt ngưỡng chính
+            hoặc không có lần bootstrap hợp lệ.
+    """
     phan_tich = PhanTichDoTuoi(cau_hinh)
     ket_qua = phan_tich.phan_tich(df, nguong_chinh, nguong_nhay_cam)
     bootstrap, so_lan = phan_tich.bootstrap(ket_qua, so_lan_bootstrap, random_state)
