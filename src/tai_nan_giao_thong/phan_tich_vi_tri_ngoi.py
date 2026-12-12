@@ -1,6 +1,7 @@
 """========= Phan tich theo vi tri ngoi ============"""
 
 import pandas as pd
+import numpy as np
 
 from .lop_co_so import DuLieuError
 from .tien_ich import kiem_tra_bang
@@ -104,3 +105,111 @@ def phan_tich_vi_tri_ngoi(
     }
 
 """==============================================================="""
+
+""" 
+Tích hợp Cluster Bootstrap dùng để đánh giá độ tin cậy của 
+kết quả phân tích thống kê, thay vì chỉ đưa ra một con số duy nhất.
+"""
+def bootstrap_vi_tri_ngoi(
+    df: pd.DataFrame,
+    ket_qua: dict[str, object],
+    so_lan: int,
+    random_state: int,
+) -> pd.DataFrame:
+    """Tinh khoang tin cay 95% bang Cluster Bootstrap theo vu tai nan."""
+
+    if type(so_lan) is not int or so_lan < 1:
+        raise DuLieuError("So lan Bootstrap phai la so nguyen duong")
+
+    if type(random_state) is not int or random_state < 0:
+        raise DuLieuError("Random state phai la so nguyen khong am")
+
+    kiem_tra_bang(df, ["collision_index", *COT_CAN_THIET])
+
+    nguon = df[
+        ["collision_index", *COT_CAN_THIET]
+    ].reset_index(drop=True)
+
+    mau = chuan_bi_mau_vi_tri_ngoi(nguon)
+
+    mau["collision_index"] = nguon.loc[
+        mau.index, "collision_index"
+    ]
+
+    tang = ket_qua["phan_tang"]
+
+    mau = mau.merge(
+        tang[COT_BOI_CANH].assign(
+            ma_tang=np.arange(len(tang))
+        ),
+        on=COT_BOI_CANH,
+        how="inner",
+        validate="many_to_one"
+    )
+
+    if len(mau) != ket_qua["so_nan_nhan_mau_chung"]:
+        raise DuLieuError("Mau Bootstrap khong khop mau chung")
+
+    if mau["collision_index"].isna().any():
+        raise DuLieuError("Mau chung thieu ma vu tai nan")
+
+    vu, danh_sach_vu = pd.factorize(
+        mau["collision_index"]
+    )
+
+    so_vu = len(danh_sach_vu)
+
+    o = (
+        2 * mau["ma_tang"] + mau["car_passenger"] - 1
+    ).to_numpy(dtype=int)
+
+    ksi = mau["is_ksi"].to_numpy(dtype=int)
+
+    trong_so = tang["trong_so"].to_numpy(dtype=float)
+
+    rng = np.random.default_rng(random_state)
+
+    chenh = []
+
+    for _ in range(so_lan):
+        lap = np.bincount(
+            rng.integers(so_vu, size=so_vu),
+            minlength=so_vu
+        )[vu]
+
+        dem = np.bincount(
+            o,
+            weights=lap,
+            minlength=2 * len(tang)
+        )
+
+        if (dem == 0).any():
+            continue
+
+        nang = np.bincount(
+            o,
+            weights=lap * ksi,
+            minlength=len(dem)
+        )
+
+        ty_le = (100 * nang / dem).reshape(-1, 2)
+
+        chenh.append(
+            trong_so @ (ty_le[:, 1] - ty_le[:, 0])
+        )
+
+    can = (
+        np.percentile(chenh, [2.5, 97.5])
+        if len(chenh) >= 2 and so_vu >= 2
+        else [np.nan, np.nan]
+    )
+
+    return pd.DataFrame([{
+        "chenh_chuan_hoa":
+            ket_qua["so_sanh"].iloc[1]["chenh_lech_diem_phan_tram"],
+        "can_duoi_95": can[0],
+        "can_tren_95": can[1],
+        "so_vu": so_vu,
+        "so_lan_hop_le": len(chenh),
+        "so_lan_thu": so_lan
+    }])
