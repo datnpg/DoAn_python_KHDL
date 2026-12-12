@@ -1,10 +1,6 @@
 import pandas as pd
 from .lop_co_so import DuLieuError
 
-from pathlib import Path
-import matplotlib.pyplot as plt
-import numpy as np
-
 """ xây dựng các hàm làm sạch và chuẩn hóa dùng chung """
 
 def kiem_tra_bang(
@@ -219,67 +215,3 @@ def chuan_hoa_danh_muc(
         )
 
     return ket_qua.astype("category")
-
-
-"""========Cac ham ve va luu bieu do dung chung cho do an.========"""
-
-def ve_bieu_do_cot(df: pd.DataFrame, *, cot_nhom: str, cot_gia_tri: str,
-                  tieu_de: str, nhan_y: str, gioi_han_y=None):
-    """Ve bieu do cot va tra ve Figure, Axes; khong sua bang dau vao."""
-    kiem_tra_bang(df, [cot_nhom, cot_gia_tri])
-   
-    gia_tri = pd.to_numeric(df[cot_gia_tri], errors="raise")
-
-    if np.isinf(gia_tri.to_numpy(dtype=float, na_value=np.nan)).any():
-        raise ValueError("Gia tri bieu do khong duoc vo han")
-    fig, ax = plt.subplots(figsize=(8, 4.6), layout="constrained")
-    bars = ax.bar(df[cot_nhom].astype(str), gia_tri.to_numpy(dtype=float, na_value=np.nan),
-                  color="#367a89")
-    ax.bar_label(bars, labels=[f"{v:.2f}" if pd.notna(v) else "N/A" for v in gia_tri],
-                 padding=4, fontsize=9)
-    ax.set(title=tieu_de, ylabel=nhan_y)
-    ax.grid(axis="y", alpha=.2)
-    ax.set_axisbelow(True)
-
-    if gioi_han_y is not None:
-        ax.set_ylim(*gioi_han_y)
-    else:
-        ax.margins(y=.17)
-    return fig, ax
-
-
-def ve_so_sanh_ty_le_ksi(df: pd.DataFrame, *, cot_nhom: str = "nhom_tuoi",
-                         cot_tho: str = "ty_le_tho",
-                         cot_chuan_hoa: str = "ty_le_chuan_hoa"):
-    """So sanh ty le KSI tho va chuan hoa tren cung mau bang cot ghep."""
-    kiem_tra_bang(df, [cot_nhom, cot_tho, cot_chuan_hoa])
-    
-    values = df[[cot_tho, cot_chuan_hoa]].apply(pd.to_numeric, errors="raise")
-    
-    if (values.isna().any().any() or not values.ge(0).all().all()
-            or not values.le(100).all().all()):
-        raise ValueError("Ty le KSI phai nam trong [0, 100] va khong thieu")
-    x = np.arange(len(df))
-    fig, ax = plt.subplots(figsize=(8.5, 4.8), layout="constrained")
-    
-    for vi_tri, cot, nhan, mau in [(-.19, cot_tho, "Thô (mẫu chung)", "#758b99"),
-                                  (.19, cot_chuan_hoa, "Chuẩn hóa theo tầng", "#157a72")]:
-        bars = ax.bar(x + vi_tri, values[cot], .36, label=nhan, color=mau)
-        ax.bar_label(bars, fmt="%.2f%%", padding=4, fontsize=9)
-    ax.set_xticks(x, df[cot_nhom].astype(str))
-    ax.set(title="Tỷ lệ KSI trước và sau chuẩn hóa", ylabel="Tỷ lệ KSI (%)",
-           ylim=(0, min(115, max(5, float(values.max().max()) * 1.35))))
-    ax.legend(loc="upper right")
-    ax.grid(axis="y", alpha=.2)
-    ax.set_axisbelow(True)
-    return fig, ax
-
-
-def luu_bieu_do(fig, duong_dan: str | Path, *, dpi: int = 180) -> Path:
-    """Luu Figure ra tep anh, tu tao thu muc neu chua co."""
-    path = Path(duong_dan)
-    if path.suffix.lower() not in {".png", ".pdf", ".svg"}:
-        raise ValueError("Chi ho tro PNG, PDF, SVG")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=dpi, bbox_inches="tight")
-    return path
