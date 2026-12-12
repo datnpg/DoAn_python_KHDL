@@ -1,8 +1,16 @@
 import pandas as pd
+import matplotlib
+matplotlib.use("Agg") #chương trình xuất ảnh mà không bật cửa sổ biểu đồ.
+import json
+import logging
+import time
+
 from src.tai_nan_giao_thong.cau_hinh import CauHinh
 from src.tai_nan_giao_thong.nap import BoNapDuLieu
-from src.tai_nan_giao_thong.lam_sach import lam_sach
+from src.tai_nan_giao_thong.lam_sach import BoLamSachTuDong
 from src.tai_nan_giao_thong.lop_co_so import DuLieuError
+from src.tai_nan_giao_thong.thong_ke_lam_sach import ThongKeLamSach
+from src.tai_nan_giao_thong.bieu_do import xuat_bieu_do
 
 from src.tai_nan_giao_thong.lam_sach_collisions import (
     chon_thuoc_tinh_collisions
@@ -45,7 +53,23 @@ def main() -> None:
 
     # 1. Khoi tao cau hinh
     cau_hinh = CauHinh()
+    # Khoi tao nhat ky
+    tep_log = cau_hinh.duong_dan("nhat_ky")
+    tep_log.parent.mkdir(parents=True, exist_ok=True)
+
+    logging.basicConfig(
+        filename=tep_log,
+        filemode="a",
+        encoding="utf-8",
+        level=cau_hinh.lay("nhat_ky.muc"),
+        format="%(asctime)s | %(levelname)s | %(message)s"
+    )
+
+    bat_dau = time.perf_counter()
+    logging.info("Bat dau chay quy trinh")
+
     bo_nap = BoNapDuLieu(cau_hinh)
+    bo_lam_sach = BoLamSachTuDong(cau_hinh)
 
     # 2. Nap ba bang du lieu
     df_collisions = bo_nap.nap_bang(
@@ -68,23 +92,50 @@ def main() -> None:
     print("Vehicles:", df_vehicles.shape)
     print("Casualties:", df_casualties.shape)
 
+    logging.info("Nap du lieu thanh cong")
+
     # 3. Lam sach ba bang du lieu
-    df_collisions_clean = lam_sach(
-        df_collisions, cau_hinh=cau_hinh
-    )
-
-    df_vehicles_clean = lam_sach(
-        df_vehicles, cau_hinh=cau_hinh
-    )
-
-    df_casualties_clean = lam_sach(
-        df_casualties, cau_hinh=cau_hinh
-    )
+    df_collisions_clean = bo_lam_sach.lam_sach(df_collisions)
+    df_vehicles_clean = bo_lam_sach.lam_sach(df_vehicles)
+    df_casualties_clean = bo_lam_sach.lam_sach(df_casualties)
 
     print("\nKich thuoc sau khi lam sach:")
     print("Collisions:", df_collisions_clean.shape)
     print("Vehicles:", df_vehicles_clean.shape)
     print("Casualties:", df_casualties_clean.shape)
+
+    # Thong ke thay doi truoc va sau khi lam sach
+    thong_ke = pd.DataFrame([
+        {
+            "bang": "Collisions",
+            **ThongKeLamSach(cau_hinh, "collisions").dem(
+                df_collisions, df_collisions_clean
+            )
+        },
+        {
+            "bang": "Vehicles",
+            **ThongKeLamSach(cau_hinh, "vehicles").dem(
+                df_vehicles, df_vehicles_clean
+            )
+        },
+        {
+            "bang": "Casualties",
+            **ThongKeLamSach(cau_hinh, "casualties").dem(
+                df_casualties, df_casualties_clean
+            )
+        }
+    ])
+
+    print("\nThong ke lam sach:")
+    print(thong_ke)
+
+    luu_csv(
+        thong_ke,
+        cau_hinh.duong_dan("bang") / "thong_ke_lam_sach.csv",
+        ghi_de=True,
+        **cau_hinh.lay("csv")
+    )
+    logging.info("Lam sach du lieu thanh cong")
 
     # 4. Chon thuoc tinh phuc vu nghien cuu
     df_col = chon_thuoc_tinh_collisions(
@@ -106,6 +157,8 @@ def main() -> None:
     print("Vehicles:", df_veh.shape)
     print("Casualties:", df_cas.shape)
 
+    "logging.info(""Chon thuoc tinh thanh cong"")"
+
     # 5. Ghep ba bang du lieu
     df_hop_nhat = ghep_ba_bang(
         df_casualties=df_cas,
@@ -117,6 +170,7 @@ def main() -> None:
 
     print("\nKich thuoc bang sau ghep:")
     print(df_hop_nhat.shape)
+    logging.info("Ghep bang thanh cong: %s", df_hop_nhat.shape)
 
     # 6. Tao bao cao chat luong
     bao_cao = tao_bao_cao_chat_luong(
@@ -413,6 +467,87 @@ def main() -> None:
     print("\nDa hoan thanh Cluster Bootstrap.")
     print("Da xuat them 2 bang thong ke.")
 
+    # 20. Xuat bieu do tu dong
+    xuat_bieu_do(
+        cau_hinh=cau_hinh,
+        ket_qua_tuoi_xe=ket_qua_tuoi_xe,
+        ket_qua_vi_tri=ket_qua_vi_tri,
+        ket_qua_tuoi_nan_nhan=ket_qua_tuoi_nan_nhan,
+        bootstrap_tuoi=bootstrap_tuoi
+    )
+
+    print("\nDa xuat thanh cong 8 bieu do PNG.")
+
+    # 21. Xuat bao cao tong hop
+    tom_tat = {
+        "trang_thai": "Thanh cong",
+
+        "du_lieu": {
+            "so_dong_collisions": len(df_col),
+            "so_dong_vehicles": len(df_veh),
+            "so_dong_casualties": len(df_cas),
+            "so_dong_bang_gop": len(df_hop_nhat),
+            "so_cot_bang_gop": df_hop_nhat.shape[1]
+        },
+
+        "ket_qua_phan_tich": {
+            "tuoi_phuong_tien": json.loads(
+                ket_qua_tuoi_xe["so_sanh"].to_json(
+                    orient="records", force_ascii=False
+                )
+            ),
+            "vi_tri_ngoi": json.loads(
+                ket_qua_vi_tri["so_sanh"].to_json(
+                    orient="records", force_ascii=False
+                )
+            ),
+            "tuoi_nan_nhan": json.loads(
+                ket_qua_tuoi_nan_nhan["bang_ket_qua_chinh"]
+                .rename_axis("nhom_tuoi")
+                .reset_index()
+                .to_json(orient="records", force_ascii=False)
+            )
+        },
+
+        "bootstrap": {
+            "vi_tri_ngoi": json.loads(
+                bootstrap_vi_tri.to_json(
+                    orient="records", force_ascii=False
+                )
+            ),
+            "tuoi_nan_nhan": {
+                "so_lan_hop_le": int(so_lan_hop_le),
+                "ket_qua": json.loads(
+                    bootstrap_tuoi
+                    .rename_axis("nhom_tuoi")
+                    .reset_index()
+                    .to_json(orient="records", force_ascii=False)
+                )
+            }
+        }
+    }
+
+    tep_tom_tat = cau_hinh.duong_dan("tom_tat")
+    tep_tom_tat.parent.mkdir(parents=True, exist_ok=True)
+
+    with open(tep_tom_tat, "w", encoding="utf-8") as f:
+        json.dump(tom_tat, f, ensure_ascii=False, indent=4)
+
+    print("\nDa xuat bao cao tong hop:", tep_tom_tat)
+
+    # 22. Ket thuc quy trinh
+    thoi_gian = time.perf_counter() - bat_dau
+
+    logging.info(
+        "Hoan thanh quy trinh trong %.2f giay",
+        thoi_gian
+    )
+
+    print(f"\nTong thoi gian thuc thi: {thoi_gian:.2f} giay")
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        logging.exception("Chuong trinh gap loi")
+        raise

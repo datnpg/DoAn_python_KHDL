@@ -1,0 +1,189 @@
+{
+    "trang_thai": "Thanh cong",
+    "du_lieu": {
+        "so_dong_collisions": 513801,
+        "so_dong_vehicles": 937265,
+        "so_dong_casualties": 652821,
+        "so_dong_bang_gop": 652821,
+        "so_cot_bang_gop": 27
+    },
+    "ket_qua_phan_tich": {
+        "tuoi_phuong_tien": [
+            {
+                "nhom_tuoi": "0–5",
+                "so_nan_nhan": 87549,
+                "so_ksi": 12006,
+                "ty_le_tho": 13.7134633177,
+                "ty_le_chuan_hoa": 13.9196839996,
+                "chenh_lech_ty_le_tho": 0.0,
+                "chenh_lech_ty_le_chuan_hoa": 0.0
+            },
+            {
+                "nhom_tuoi": "6–10",
+                "so_nan_nhan": 95935,
+                "so_ksi": 13387,
+                "ty_le_tho": 13.9542398499,
+                "ty_le_chuan_hoa": 14.1284609837,
+                "chenh_lech_ty_le_tho": 0.2407765322,
+                "chenh_lech_ty_le_chuan_hoa": 0.2087769841
+            },
+            {
+                "nhom_tuoi": "11+",
+                "so_nan_nhan": 125259,
+                "so_ksi": 20836,
+                "ty_le_tho": 16.6343336607,
+                "ty_le_chuan_hoa": 16.3877323097,
+                "chenh_lech_ty_le_tho": 2.920870343,
+                "chenh_lech_ty_le_chuan_hoa": 2.4680483101
+            }
+        ],
+        "vi_tri_ngoi": [
+            {
+                "phuong_phap": "Tong the (mau chung)",
+                "ty_le_truoc": 16.3416500271,
+                "ty_le_sau": 17.0893576677,
+                "chenh_lech_diem_phan_tram": 0.7477076406
+            },
+            {
+                "phuong_phap": "Chuan hoa theo tang",
+                "ty_le_truoc": 15.5612616886,
+                "ty_le_sau": 19.0945058918,
+                "chenh_lech_diem_phan_tram": 3.5332442032
+            }
+        ],
+        "tuoi_nan_nhan": [
+            {
+                "nhom_tuoi": "0–15",
+                "so_nan_nhan": 57361,
+                "so_ksi": 11023,
+                "ty_le_ksi_tho_toan_mau_pct": 19.2930012687,
+                "ty_le_ksi_tho_cung_mau_pct": 19.2168895242,
+                "ty_le_ksi_chuan_hoa_pct": 22.6454434725,
+                "delta_tho_pp": 1.1947242175,
+                "delta_chuan_hoa_pp": 4.0210594869,
+                "thay_doi_do_lon_pp": 2.8263352694
+            },
+            {
+                "nhom_tuoi": "16–25",
+                "so_nan_nhan": 128014,
+                "so_ksi": 27210,
+                "ty_le_ksi_tho_toan_mau_pct": 21.2805032356,
+                "ty_le_ksi_tho_cung_mau_pct": 21.255487681,
+                "ty_le_ksi_chuan_hoa_pct": 21.4892301386,
+                "delta_tho_pp": 3.2333223743,
+                "delta_chuan_hoa_pp": 2.8648461531,
+                "thay_doi_do_lon_pp": -0.3684762212
+            },
+            {
+                "nhom_tuoi": "26–45",
+                "so_nan_nhan": 210058,
+                "so_ksi": 37857,
+                "ty_le_ksi_tho_toan_mau_pct": 18.1343491194,
+                "ty_le_ksi_tho_cung_mau_pct": 18.0221653067,
+                "ty_le_ksi_chuan_hoa_pct": 18.6243839856,
+                "delta_tho_pp": 0.0,
+                "delta_chuan_hoa_pp": 0.0,
+                "thay_doi_do_lon_pp": 0.0
+            },
+            {
+                "nhom_tuoi": "46–65",
+                "so_nan_nhan": 130351,
+                "so_ksi": 29684,
+                "ty_le_ksi_tho_toan_mau_pct": 22.7945999125,
+                "ty_le_ksi_tho_cung_mau_pct": 22.7723607797,
+                "ty_le_ksi_chuan_hoa_pct": 22.3667727899,
+                "delta_tho_pp": 4.750195473,
+                "delta_chuan_hoa_pp": 3.7423888043,
+                "thay_doi_do_lon_pp": -1.0078066687
+            },
+            {
+                "nhom_tuoi": "66+",
+                "so_nan_nhan": 57935,
+                "so_ksi": 18143,
+                "ty_le_ksi_tho_toan_mau_pct": 31.3182092971,
+                "ty_le_ksi_tho_cung_mau_pct": 31.3161301459,
+                "ty_le_ksi_chuan_hoa_pct": 29.2854545223,
+                "delta_tho_pp": 13.2939648391,
+                "delta_chuan_hoa_pp": 10.6610705368,
+                "thay_doi_do_lon_pp": -2.6328943024
+            }
+        ]
+    },
+    "bootstrap": {
+        "vi_tri_ngoi": [
+            {
+                "chenh_chuan_hoa": 3.5332442032,
+                "can_duoi_95": 2.8907140307,
+                "can_tren_95": 4.1905621545,
+                "so_vu": 63565,
+                "so_lan_hop_le": 1000,
+                "so_lan_thu": 1000
+            }
+        ],
+        "tuoi_nan_nhan": {
+            "so_lan_hop_le": 1000,
+            "ket_qua": [
+                {
+                    "nhom_tuoi": "0–15",
+                    "ty_le_ksi_chuan_hoa_pct": 22.6454434725,
+                    "ci_95_duoi_pct": 21.795126397,
+                    "ci_95_tren_pct": 23.6091798065,
+                    "delta_chuan_hoa_pp": 4.0210594869,
+                    "ci_delta_duoi_pp": 3.1050969287,
+                    "ci_delta_tren_pp": 5.0191260496,
+                    "thay_doi_do_lon_pp": 2.8263352694,
+                    "ci_thay_doi_duoi_pp": 2.0372979883,
+                    "ci_thay_doi_tren_pp": 3.7126706176
+                },
+                {
+                    "nhom_tuoi": "16–25",
+                    "ty_le_ksi_chuan_hoa_pct": 21.4892301386,
+                    "ci_95_duoi_pct": 21.2619176387,
+                    "ci_95_tren_pct": 21.7131237449,
+                    "delta_chuan_hoa_pp": 2.8648461531,
+                    "ci_delta_duoi_pp": 2.5657146177,
+                    "ci_delta_tren_pp": 3.1595729864,
+                    "thay_doi_do_lon_pp": -0.3684762212,
+                    "ci_thay_doi_duoi_pp": -0.4397101864,
+                    "ci_thay_doi_tren_pp": -0.2964661497
+                },
+                {
+                    "nhom_tuoi": "26–45",
+                    "ty_le_ksi_chuan_hoa_pct": 18.6243839856,
+                    "ci_95_duoi_pct": 18.4335578472,
+                    "ci_95_tren_pct": 18.8028816913,
+                    "delta_chuan_hoa_pp": 0.0,
+                    "ci_delta_duoi_pp": 0.0,
+                    "ci_delta_tren_pp": 0.0,
+                    "thay_doi_do_lon_pp": 0.0,
+                    "ci_thay_doi_duoi_pp": 0.0,
+                    "ci_thay_doi_tren_pp": 0.0
+                },
+                {
+                    "nhom_tuoi": "46–65",
+                    "ty_le_ksi_chuan_hoa_pct": 22.3667727899,
+                    "ci_95_duoi_pct": 22.1213744707,
+                    "ci_95_tren_pct": 22.5902863626,
+                    "delta_chuan_hoa_pp": 3.7423888043,
+                    "ci_delta_duoi_pp": 3.4245170917,
+                    "ci_delta_tren_pp": 4.0271991778,
+                    "thay_doi_do_lon_pp": -1.0078066687,
+                    "ci_thay_doi_duoi_pp": -1.0873512895,
+                    "ci_thay_doi_tren_pp": -0.9221391281
+                },
+                {
+                    "nhom_tuoi": "66+",
+                    "ty_le_ksi_chuan_hoa_pct": 29.2854545223,
+                    "ci_95_duoi_pct": 28.8720745383,
+                    "ci_95_tren_pct": 29.6600935272,
+                    "delta_chuan_hoa_pp": 10.6610705368,
+                    "ci_delta_duoi_pp": 10.2282722739,
+                    "ci_delta_tren_pp": 11.0683364281,
+                    "thay_doi_do_lon_pp": -2.6328943024,
+                    "ci_thay_doi_duoi_pp": -2.794600567,
+                    "ci_thay_doi_tren_pp": -2.471619879
+                }
+            ]
+        }
+    }
+}

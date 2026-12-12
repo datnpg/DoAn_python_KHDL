@@ -182,7 +182,8 @@ phan_tich:
   ma_hanh_khach: 2
   toc_do_lon_hon: 0
 
-  vi_tri_ngoi: so_lan_bootstrap: 1000
+  vi_tri_ngoi: 
+    so_lan_bootstrap: 1000
     ma_vi_tri:
       1: "Ngồi trước"
       2: "Ngồi sau"
