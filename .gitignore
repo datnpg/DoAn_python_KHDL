@@ -41,3 +41,10 @@ data/interim/*
 # Du lieu da xu ly
 data/processed/*
 !data/processed/.gitkeep
+
+# Ket qua sinh tu dong
+/ket_qua/**
+!/ket_qua/bang/
+!/ket_qua/bang/.gitkeep
+!/ket_qua/hinh/
+!/ket_qua/hinh/.gitkeep

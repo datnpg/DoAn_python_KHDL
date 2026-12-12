@@ -159,6 +159,21 @@ def main() -> None:
 
     "logging.info(""Chon thuoc tinh thanh cong"")"
 
+    # Xuat ba bang sach sau khi chon thuoc tinh
+    for bang, ten in [
+        (df_col, "collisions_sach"),
+        (df_veh, "vehicles_sach"),
+        (df_cas, "casualties_sach")
+    ]:
+        luu_csv(
+            bang,
+            cau_hinh.duong_dan(ten),
+            ghi_de=True,
+            **cau_hinh.lay("csv")
+        )
+
+    logging.info("Da xuat ba bang du lieu trung gian")
+
     # 5. Ghep ba bang du lieu
     df_hop_nhat = ghep_ba_bang(
         df_casualties=df_cas,
@@ -315,7 +330,54 @@ def main() -> None:
 
     print("\nDa phan tich thanh cong ca ba huong.")
     print("Da xuat 14 bang thong ke chinh.")
+    "logging.info(""Da xuat 14 bang thong ke chinh"")"
 
+    # Xuat bao cao mau phan tich tuoi nan nhan
+    n_ban_dau = len(df_hop_nhat)
+
+    n_du_dieu_kien = len(
+        ket_qua_tuoi_nan_nhan["df_mau"]
+    )
+
+    n_du_boi_canh = int(
+        ket_qua_tuoi_nan_nhan["bang_n"].to_numpy().sum()
+    )
+
+    n_mau_chung = ket_qua_tuoi_nan_nhan["so_nan_nhan_giu"]
+
+    bao_cao_mau = pd.DataFrame({
+        "giai_doan": [
+            "Bảng ghép ban đầu",
+            "Mẫu đủ điều kiện",
+            "Có đủ thông tin bối cảnh",
+            "Mẫu chung sau phân tầng"
+        ],
+        "so_nan_nhan": [
+            n_ban_dau,
+            n_du_dieu_kien,
+            n_du_boi_canh,
+            n_mau_chung
+        ],
+        "so_bi_loai_o_buoc": [
+            0,
+            n_ban_dau - n_du_dieu_kien,
+            n_du_dieu_kien - n_du_boi_canh,
+            n_du_boi_canh - n_mau_chung
+        ]
+    })
+
+    bao_cao_mau["ty_le_tren_mau_du_dieu_kien_pct"] = (
+        100 * bao_cao_mau["so_nan_nhan"] / n_du_dieu_kien
+    )
+
+    luu_csv(
+        bao_cao_mau,
+        thu_muc_tuoi_nan_nhan / "tuoi_nan_nhan_bao_cao_mau.csv",
+        ghi_de=True,
+        **csv_cfg
+    )
+
+    logging.info("Da xuat bao cao mau tuoi nan nhan")
 
     # 15. Phan tich do nhay tuoi phuong tien
     nguong_do_nhay = cau_hinh.lay(
@@ -423,6 +485,7 @@ def main() -> None:
 
     print("\nDa hoan thanh phan tich do nhay.")
     print("Da xuat them 4 bang thong ke.")
+    logging.info("Hoan thanh phan tich do nhay")
 
     # 18. Cluster Bootstrap vi tri ngoi
     print("\nDang thuc hien Bootstrap vi tri ngoi...")
@@ -466,6 +529,7 @@ def main() -> None:
 
     print("\nDa hoan thanh Cluster Bootstrap.")
     print("Da xuat them 2 bang thong ke.")
+    logging.info("Hoan thanh Cluster Bootstrap")
 
     # 20. Xuat bieu do tu dong
     xuat_bieu_do(
@@ -477,6 +541,7 @@ def main() -> None:
     )
 
     print("\nDa xuat thanh cong 8 bieu do PNG.")
+    logging.info("Da xuat 8 bieu do PNG")
 
     # 21. Xuat bao cao tong hop
     tom_tat = {
@@ -534,6 +599,7 @@ def main() -> None:
         json.dump(tom_tat, f, ensure_ascii=False, indent=4)
 
     print("\nDa xuat bao cao tong hop:", tep_tom_tat)
+    logging.info("Da xuat bao cao tong hop")
 
     # 22. Ket thuc quy trinh
     thoi_gian = time.perf_counter() - bat_dau
