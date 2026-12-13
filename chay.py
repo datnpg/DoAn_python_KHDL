@@ -40,7 +40,7 @@ from src.tai_nan_giao_thong.phan_tich_vi_tri_ngoi import (
     phan_tich_vi_tri_ngoi
 )
 
-from src.tai_nan_giao_thong.phan_tich_do_tuoi import (
+from src.tai_nan_giao_thong.phan_tich_do_tuoi_nan_nhan import (
     PhanTichDoTuoi
 )
 

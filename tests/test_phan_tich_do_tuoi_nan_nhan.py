@@ -8,7 +8,7 @@ import yaml
 
 from src.tai_nan_giao_thong.cau_hinh import CauHinh
 from src.tai_nan_giao_thong.lop_co_so import DuLieuError
-from src.tai_nan_giao_thong.phan_tich_do_tuoi import (
+from src.tai_nan_giao_thong.phan_tich_do_tuoi_nan_nhan import (
     PhanTichDoTuoi, chuan_bi_mau_do_tuoi, phan_tich_do_tuoi,
 )
 

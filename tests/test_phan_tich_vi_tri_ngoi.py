@@ -1,4 +1,7 @@
 
+from copy import deepcopy
+
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -6,7 +9,10 @@ import pytest
 
 """========== Test phan tich ty le tu vong hoac thuong tich nghiem trong (KSI) theo vi tri ngoi =========="""
 from src.tai_nan_giao_thong.lop_co_so import DuLieuError
-from src.tai_nan_giao_thong.phan_tich_vi_tri_ngoi import phan_tich_vi_tri_ngoi
+from src.tai_nan_giao_thong.phan_tich_vi_tri_ngoi import (
+    bootstrap_vi_tri_ngoi,
+    phan_tich_vi_tri_ngoi,
+)
 
 
 def tao_mau():
@@ -104,3 +110,117 @@ def test_nguong_khong_hop_le():
     """Kiem tra ham phat sinh ValueError khi nguong so mau toi thieu bang 0."""
     with pytest.raises(ValueError):
         phan_tich_vi_tri_ngoi(tao_mau(), 0)
+
+
+def tao_mau_bootstrap():
+    """Gan 10 hanh khach cua mau hai tang vao hai vu tai nan A va B."""
+    df = tao_mau()
+    df["collision_index"] = [
+        "A", "B", "A", "B",
+        "A", "B", "B", "B", "A", "B",
+    ]
+    return df
+
+
+def test_bootstrap_vi_tri_ngoi():
+    """Kiem tra cau truc bang, chenh lech chuan hoa va so vu duoc lay mau."""
+    df = tao_mau_bootstrap()
+    ket_qua = phan_tich_vi_tri_ngoi(df, 2)
+    so_lan = 12
+    bang = bootstrap_vi_tri_ngoi(df, ket_qua, so_lan=so_lan, random_state=42)
+
+    assert isinstance(bang, pd.DataFrame)
+    assert len(bang) == 1
+    assert bang.columns.tolist() == [
+        "chenh_chuan_hoa", "can_duoi_95", "can_tren_95",
+        "so_vu", "so_lan_hop_le", "so_lan_thu",
+    ]
+    dong = bang.iloc[0]
+    assert dong["chenh_chuan_hoa"] == pytest.approx(25)
+    assert dong["so_vu"] == 2
+    assert dong["so_lan_thu"] == so_lan
+    # Moi vu deu co hanh khach o ca hai vi tri trong tung tang.
+    assert dong["so_lan_hop_le"] == so_lan
+
+
+def test_bootstrap_tai_lap():
+    """Kiem tra hai lan chay cung hat giong cho cung bang ket qua."""
+    df = tao_mau_bootstrap()
+    ket_qua = phan_tich_vi_tri_ngoi(df, 2)
+    kq_1 = bootstrap_vi_tri_ngoi(df, ket_qua, so_lan=12, random_state=42)
+    kq_2 = bootstrap_vi_tri_ngoi(df, ket_qua, so_lan=12, random_state=42)
+
+    pd.testing.assert_frame_equal(kq_1, kq_2)
+
+
+@pytest.mark.parametrize("so_lan", [12, 1])
+def test_bootstrap_khoang_tin_cay(so_lan):
+    """Kiem tra mien cua hai can va truong hop chi co mot lan lap hop le."""
+    df = tao_mau_bootstrap()
+    ket_qua = phan_tich_vi_tri_ngoi(df, 2)
+    dong = bootstrap_vi_tri_ngoi(df, ket_qua, so_lan=so_lan, random_state=42).iloc[0]
+    can_duoi, can_tren = dong["can_duoi_95"], dong["can_tren_95"]
+
+    if so_lan == 1:
+        assert dong["so_lan_hop_le"] == 1
+        assert pd.isna(can_duoi) and pd.isna(can_tren)
+    else:
+        assert dong["so_lan_hop_le"] >= 2
+        assert np.isfinite(can_duoi) and np.isfinite(can_tren)
+        assert -100 <= can_duoi <= can_tren <= 100
+
+
+def test_bootstrap_theo_vu_tai_nan(monkeypatch):
+    """Doi chieu ba luot lay nguyen vu AA, AB, BB voi cac phan vi tinh tay."""
+    df = tao_mau_bootstrap()
+    ket_qua = phan_tich_vi_tri_ngoi(df, 2)
+    cac_luot = iter([[0, 0], [0, 1], [1, 1]])
+
+    class BoSinhTheoVu:
+        def integers(self, so_vu, size):
+            assert so_vu == 2
+            assert size == 2
+            return next(cac_luot)
+
+    monkeypatch.setattr(np.random, "default_rng", lambda _: BoSinhTheoVu())
+    dong = bootstrap_vi_tri_ngoi(df, ket_qua, so_lan=3, random_state=42).iloc[0]
+
+    assert next(cac_luot, None) is None
+    assert dong["so_vu"] == 2
+    assert dong["so_lan_thu"] == 3
+    assert dong["so_lan_hop_le"] == 3
+    assert dong["chenh_chuan_hoa"] == pytest.approx(25)
+    # Với trọng số (0.4, 0.6), chênh lệch của AA, AB, BB lần lượt là
+    # 0.4*(-100) + 0.6*0 = -40, 0.4*(-50) + 0.6*75 = 25, 0.4*0 + 0.6*100 = 60.
+    assert dong["can_duoi_95"] == pytest.approx(-36.75)
+    assert dong["can_tren_95"] == pytest.approx(58.25)
+
+
+@pytest.mark.parametrize(("so_lan", "random_state"), [
+    (0, 42), (-1, 42), (1.5, 42), ("100", 42), (True, 42), (None, 42),
+    (12, -1), (12, 1.5), (12, "42"), (12, True), (12, None),
+])
+def test_bootstrap_tham_so_sai(so_lan, random_state):
+    """Kiem tra DuLieuError khi chi mot trong hai tham so khong hop le."""
+    df = tao_mau_bootstrap()
+    ket_qua = phan_tich_vi_tri_ngoi(df, 2)
+    with pytest.raises(DuLieuError):
+        bootstrap_vi_tri_ngoi(df, ket_qua, so_lan=so_lan, random_state=random_state)
+
+
+def test_bootstrap_khong_sua_du_lieu_goc():
+    """Doi chieu du lieu dau vao va tung ket qua phan tich voi ban sao sau."""
+    df = tao_mau_bootstrap()
+    ket_qua = phan_tich_vi_tri_ngoi(df, 2)
+    df_goc = df.copy(deep=True)
+    ket_qua_goc = deepcopy(ket_qua)
+
+    bootstrap_vi_tri_ngoi(df, ket_qua, so_lan=12, random_state=42)
+
+    pd.testing.assert_frame_equal(df, df_goc, check_exact=True)
+    assert ket_qua.keys() == ket_qua_goc.keys()
+    for ten, gia_tri_goc in ket_qua_goc.items():
+        if isinstance(gia_tri_goc, pd.DataFrame):
+            pd.testing.assert_frame_equal(ket_qua[ten], gia_tri_goc, check_exact=True)
+        else:
+            assert ket_qua[ten] == gia_tri_goc
