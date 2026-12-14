@@ -3,17 +3,21 @@
 
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from .cau_hinh import CauHinh
+from .lop_co_so import DuLieuError
+from .phan_tich import BoPhanTich
+from .phan_tich_do_tuoi_nan_nhan import PhanTichDoTuoi
 from .tien_ich import kiem_tra_bang
 
 
 def ve_bieu_do_cot(df: pd.DataFrame, *, cot_nhom: str, cot_gia_tri: str,
                   tieu_de: str, nhan_y: str, gioi_han_y=None):
     """Ve bieu do cot va tra ve Figure, Axes; khong sua bang dau vao."""
+    import matplotlib.pyplot as plt
+
     kiem_tra_bang(df, [cot_nhom, cot_gia_tri])
 
     gia_tri = pd.to_numeric(df[cot_gia_tri], errors="raise")
@@ -40,6 +44,8 @@ def ve_so_sanh_ty_le_ksi(df: pd.DataFrame, *, cot_nhom: str = "nhom_tuoi",
                          cot_tho: str = "ty_le_tho",
                          cot_chuan_hoa: str = "ty_le_chuan_hoa"):
     """So sanh ty le KSI tho va chuan hoa tren cung mau bang cot ghep."""
+    import matplotlib.pyplot as plt
+
     kiem_tra_bang(df, [cot_nhom, cot_tho, cot_chuan_hoa])
 
     values = df[[cot_tho, cot_chuan_hoa]].apply(pd.to_numeric, errors="raise")
@@ -79,16 +85,21 @@ def xuat_bieu_do(
     ket_qua_vi_tri: dict,
     ket_qua_tuoi_nan_nhan: dict,
     bootstrap_tuoi: pd.DataFrame,
-) -> None:
+    *, thu_muc_ra: str | Path | None = None,
+) -> list[Path]:
     """Xuat 8 bieu do PNG tu cac bang ket qua da tinh."""
-    goc = cau_hinh.duong_dan("hinh")
+    import matplotlib.pyplot as plt
+
+    goc = cau_hinh.duong_dan("hinh") if thu_muc_ra is None else Path(thu_muc_ra)
+    cac_tep: list[Path] = []
     dpi = cau_hinh.lay("bieu_do.dpi")
 
     def luu(fig, nhom, ten):
         try:
-            luu_bieu_do(
-                fig, goc / nhom / f"{ten}.png", dpi=dpi
-            )
+            tep = goc / nhom / f"{ten}.png"
+            if not tep.resolve().is_relative_to(goc.resolve()):
+                raise DuLieuError(f"Duong dan anh nam ngoai thu muc ra: {tep}")
+            cac_tep.append(luu_bieu_do(fig, tep, dpi=dpi))
         finally:
             plt.close(fig)
 
@@ -226,3 +237,65 @@ def xuat_bieu_do(
     ax.grid(axis="y", alpha=0.25)
     ax.legend()
     luu(fig, nhom, "tuoi_nan_nhan_04_khoang_tin_cay_bootstrap")
+
+
+    return cac_tep
+
+
+class BoVeBieuDo:
+    """Ve bieu do cua ba huong phan tich tu bang gop da lam sach."""
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Nhan cau hinh su dung cho phan tich va ve bieu do.
+
+        Tham so:
+            cau_hinh: Cau hinh do an.
+
+        Tra ve:
+            None.
+
+        Ngoai le:
+            Khong chu dong phat sinh ngoai le.
+        """
+        self._cau_hinh = cau_hinh
+
+    def ve(self, df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+        """Phan tich va xuat cac bieu do vao thu muc chi dinh.
+
+        Tham so:
+            df: Bang gop nan nhan da lam sach.
+            thu_muc_ra: Thu muc nhan cac tep PNG.
+
+        Tra ve:
+            Danh sach duong dan cac tep PNG vua xuat.
+
+        Ngoai le:
+            DuLieuError: Khi du lieu, cau hinh hoac thu muc ra khong hop le.
+        """
+        try:
+            goc = Path(thu_muc_ra)
+            if goc.exists() and not goc.is_dir():
+                raise DuLieuError(f"Khong phai thu muc ra: {goc}")
+            tuoi_xe, vi_tri, tuoi = BoPhanTich(self._cau_hinh).phan_tich_ba_huong(df)
+            bootstrap, _ = PhanTichDoTuoi(self._cau_hinh).bootstrap(tuoi)
+            return xuat_bieu_do(
+                self._cau_hinh, tuoi_xe, vi_tri, tuoi, bootstrap, thu_muc_ra=goc
+            )
+        except (OSError, TypeError, ValueError) as loi:
+            raise DuLieuError(f"Khong ve duoc bieu do: {loi}") from loi
+
+
+def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+    """Ve cac bieu do KSI tu bang gop da lam sach.
+
+    Tham so:
+        df: Bang gop nan nhan da lam sach.
+        thu_muc_ra: Thu muc duy nhat duoc phep ghi anh.
+
+    Tra ve:
+        Danh sach duong dan Path cua cac tep PNG vua tao.
+
+    Ngoai le:
+        DuLieuError: Khi du lieu, cau hinh hoac duong dan khong hop le.
+    """
+    return BoVeBieuDo(CauHinh()).ve(df, thu_muc_ra)

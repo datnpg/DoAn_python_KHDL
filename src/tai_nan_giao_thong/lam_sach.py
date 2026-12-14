@@ -93,6 +93,23 @@ class BoLamSachTuDong(BoLamSach):
         return cac_lop[nhan_dien_bang(df)](self._cau_hinh).lam_sach(df)
 
 
+    def thong_ke(self, truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
+        """Dem bon loai thay doi sau khi lam sach tu dong.
+
+        Tham so:
+            truoc: DataFrame truoc lam sach.
+            sau: DataFrame sau lam sach, con giu khoa.
+
+        Tra ve:
+            Tu dien bon so dem nguyen.
+
+        Ngoai le:
+            DuLieuError: Khi bang khong hop le hoac khong doi chieu duoc.
+        """
+        ten = nhan_dien_bang(truoc)
+        return ThongKeLamSach(self._cau_hinh, ten).dem(truoc, sau)
+
+
 def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
     """Tu dong nhan dien va lam sach bang du lieu.
 
@@ -119,5 +136,4 @@ def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
     Ngoai le:
         DuLieuError: Khi không thể ghép khóa hoặc giải thích thay đổi.
     """
-    ten = nhan_dien_bang(truoc)
-    return ThongKeLamSach(CauHinh(), ten).dem(truoc, sau)
+    return BoLamSachTuDong(CauHinh()).thong_ke(truoc, sau)

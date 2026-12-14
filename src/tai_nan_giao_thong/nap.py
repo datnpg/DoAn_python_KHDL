@@ -178,7 +178,10 @@ class BoNapDuLieu:
                     f"{phu_hop}"
                 )
 
-            return self.nap_bang(tep, phu_hop[0])
+            df = self.nap_bang(tep, phu_hop[0])
+            if df.empty:
+                raise DuLieuError(f"Tep CSV khong co ban ghi: {tep}")
+            return df
 
         except (OSError, ValueError, TypeError) as loi:
             raise DuLieuError(

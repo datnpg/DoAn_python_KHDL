@@ -27,6 +27,7 @@ from src.tai_nan_giao_thong.phan_tich_vi_tri_ngoi import (
     phan_tich_vi_tri_ngoi, bootstrap_vi_tri_ngoi,
 )
 from src.tai_nan_giao_thong.phan_tich_do_tuoi_nan_nhan import PhanTichDoTuoi
+from src.tai_nan_giao_thong.phan_tich import BoPhanTich
 
 
 GOC = Path(__file__).resolve().parent
@@ -219,7 +220,8 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
     # 9. Phan tich tuoi phuong tien
     ket_qua_tuoi_xe = phan_tich_tuoi_phuong_tien(
         df_hop_nhat,
-        so_mau_toi_thieu=so_mau_toi_thieu
+        so_mau_toi_thieu=so_mau_toi_thieu,
+        cau_hinh=cau_hinh,
     )
 
     logging.info("Ket qua phan tich tuoi phuong tien:")
@@ -228,7 +230,8 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
     # 10. Phan tich vi tri ngoi
     ket_qua_vi_tri = phan_tich_vi_tri_ngoi(
         df_hop_nhat,
-        so_mau_toi_thieu=so_mau_toi_thieu
+        so_mau_toi_thieu=so_mau_toi_thieu,
+        cau_hinh=cau_hinh,
     )
 
     logging.info("Ket qua phan tich vi tri ngoi:")
@@ -392,7 +395,7 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
             kq = (
                 ket_qua_tuoi_xe
                 if n == so_mau_toi_thieu
-                else phan_tich_tuoi_phuong_tien(df_hop_nhat, n)
+                else phan_tich_tuoi_phuong_tien(df_hop_nhat, n, cau_hinh=cau_hinh)
             )
         except DuLieuError as loi:
             if "Khong co tang du mau" not in str(loi):
@@ -438,7 +441,7 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
             kq = (
                 ket_qua_vi_tri
                 if n == so_mau_toi_thieu
-                else phan_tich_vi_tri_ngoi(df_hop_nhat, n)
+                else phan_tich_vi_tri_ngoi(df_hop_nhat, n, cau_hinh=cau_hinh)
             )
 
         except DuLieuError as loi:
@@ -499,7 +502,8 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
         so_lan=cau_hinh.lay(
             "phan_tich.vi_tri_ngoi.so_lan_bootstrap"
         ),
-        random_state=cau_hinh.lay("seed")
+        random_state=cau_hinh.lay("seed"),
+        cau_hinh=cau_hinh,
     )
 
     luu_bang(
@@ -546,19 +550,10 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
 
     # Mục 5.4: ket_qua phải gồm ít nhất 3 giá trị số/chuỗi trả lời câu hỏi.
     # Giữ toàn bộ bảng chi tiết ở khóa riêng, tương thích báo cáo cũ.
-    tuoi_xe_ss = ket_qua_tuoi_xe["so_sanh"].set_index("nhom_tuoi")
-    vi_tri_ss = ket_qua_vi_tri["so_sanh"]["chenh_lech_diem_phan_tram"]
     tuoi_ss = ket_qua_tuoi_nan_nhan["bang_ket_qua_chinh"]
-    nhom_cao_nhat = cau_hinh.lay("phan_tich.tuoi_nan_nhan.nhom_tuoi")[-1]
-    nhom_tham_chieu = cau_hinh.lay("phan_tich.tuoi_nan_nhan.nhom_tham_chieu")
-    tom_tat["ket_qua"] = {
-        "chenh_lech_ksi_xe_11_cong_so_voi_0_5_chuan_hoa_pp": round(
-            float(tuoi_xe_ss.loc["11+", "chenh_lech_ty_le_chuan_hoa"]), 2),
-        "chenh_lech_ksi_ghe_sau_so_voi_ghe_truoc_chuan_hoa_pp": round(float(vi_tri_ss.iloc[1]), 2),
-        "nhom_tuoi_nan_nhan_so_sanh": f"{nhom_cao_nhat} so voi {nhom_tham_chieu}",
-        "chenh_lech_ksi_nhom_tuoi_cao_nhat_so_voi_tham_chieu_chuan_hoa_pp": round(
-            float(tuoi_ss.loc[nhom_cao_nhat, "delta_chuan_hoa_pp"]), 2),
-    }
+    tom_tat["ket_qua"] = BoPhanTich(cau_hinh).tom_tat_ket_qua(
+        ket_qua_tuoi_xe, ket_qua_vi_tri, ket_qua_tuoi_nan_nhan
+    )
     tom_tat["ket_qua_phan_tich"] = {
         "tuoi_phuong_tien": tao_ban_ghi(ket_qua_tuoi_xe["so_sanh"]),
         "vi_tri_ngoi": tao_ban_ghi(ket_qua_vi_tri["so_sanh"]),
