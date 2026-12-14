@@ -9,6 +9,7 @@ from .cau_hinh import CauHinh
 from .lop_co_so import BoLamSach, DuLieuError
 from .tien_ich import (
     kiem_tra_bang,
+    loai_ban_ghi_trung,
     xu_ly_ma_thieu,
     chuan_hoa_ma_dinh_danh,
     chuyen_so_nguyen,
@@ -131,7 +132,7 @@ class BoLamSachCollisions(BoLamSach):
             df: Bảng vụ tai nạn có các cột bắt buộc và khóa theo YAML.
 
         Tra ve:
-            Bảng mới giữ nguyên số dòng, index, thứ tự và các cột ngoài phạm vi xử lý.
+            Bảng mới giữ thứ tự, index và cột; loại bản sao trùng hoàn toàn.
 
         Ngoai le:
             DuLieuError: Khi bảng rỗng, thiếu cột, khóa thiếu hoặc trùng, giá trị
@@ -146,7 +147,8 @@ class BoLamSachCollisions(BoLamSach):
         kiem_tra_bang(df, self._cot_bat_buoc)
 
         # 2. Sao chép dữ liệu để bảo toàn bảng gốc.
-        ket_qua = df.copy()
+        nguon = loai_ban_ghi_trung(df)
+        ket_qua = nguon.copy()
 
         # 3. Chuẩn hóa mã định danh.
         ma_thieu = c.lay("lam_sach.collisions.ma_thieu_dinh_danh")
@@ -179,7 +181,7 @@ class BoLamSachCollisions(BoLamSach):
         # Khóa tùy chỉnh có thể chứa cột vừa đổi kiểu hoặc vừa xử lý mã thiếu.
         kiem_tra_khoa(ket_qua, c.lay("lam_sach.collisions.khoa"))
 
-        so_ma_thieu = (df["speed_limit"].notna() & ket_qua["speed_limit"].isna()).sum()
+        so_ma_thieu = (nguon["speed_limit"].notna() & ket_qua["speed_limit"].isna()).sum()
         _LOGGER.info(
             "Đã làm sạch collisions: so_dong_ra=%d so_dong_bi_loai=%d "
             "so_ma_toc_do_chuyen_thieu=%d (mã thiếu theo cấu hình)",
@@ -200,7 +202,7 @@ def lam_sach_collisions(
         cau_hinh: Cấu hình tùy chọn cho bộ làm sạch.
 
     Tra ve:
-        Bản sao đã chuẩn hóa giữ nguyên số dòng và thứ tự.
+        Bản sao đã chuẩn hóa, giữ thứ tự các dòng không trùng.
 
     Ngoai le:
         DuLieuError: Khi dữ liệu hoặc cấu hình vi phạm quy tắc của bộ làm sạch.

@@ -100,3 +100,107 @@ def test_hai_xe_cung_vu(nan_nhan: pd.DataFrame) -> None:
     assert thong_ke_lam_sach(xe, lam_sach(xe).iloc[::-1]) == {
         "gia_tri_thieu": 1, "ban_ghi_trung": 0, "kieu_sai": 1, "danh_muc_chuan_hoa": 0,
     }
+
+
+def test_lam_sach_bon_khuyet_tat_tu_dong() -> None:
+    """Kiem thu bon thao tac qua dung hai ham cong khai, khong lam sach tay."""
+    tep = Path(__file__).parent / "du_lieu_mau" / "nan_nhan_4_loi.csv"
+    goc = pd.read_csv(tep, dtype={"casualty_reference": "string"})
+    ban_sao = goc.copy(deep=True)
+    sau = lam_sach(goc)
+    assert len(sau) == 2
+    assert sau["collision_index"].tolist() == ["2024A", "2024A"]
+    assert sau["casualty_reference"].tolist() == [1, 2]
+    assert sau["casualty_severity"].tolist() == [2, 3]
+    assert str(sau["casualty_severity"].dtype) == "Int64"
+    assert pd.isna(sau["sex_of_casualty"].iloc[0])
+    assert thong_ke_lam_sach(goc, sau) == {
+        "gia_tri_thieu": 1, "ban_ghi_trung": 1,
+        "kieu_sai": 3, "danh_muc_chuan_hoa": 2,
+    }
+    pd.testing.assert_frame_equal(goc, ban_sao)
+    pd.testing.assert_frame_equal(sau, lam_sach(goc))
+    pd.testing.assert_frame_equal(sau, lam_sach(sau))
+    assert all(v == 0 for v in thong_ke_lam_sach(sau, sau).values())
+
+
+@pytest.mark.parametrize("bang", ["collisions", "vehicles", "casualties"])
+def test_lam_sach_loai_trung_hoan_toan_va_giu_khoa_mau_thuan(bang, nan_nhan) -> None:
+    """Ban sao giong het duoc loai; khong tu chon dong khi khoa mau thuan."""
+    if bang == "collisions":
+        goc = pd.DataFrame({
+            "collision_index": ["2024A"], "collision_ref_no": ["A"],
+            "collision_year": [2024], "collision_severity": [2],
+            "speed_limit": [30], "date": ["03/01/2024"], "time": ["07:05"],
+        })
+        cot_mau_thuan = "speed_limit"
+    elif bang == "vehicles":
+        goc = pd.DataFrame({
+            "collision_index": ["2024A"], "vehicle_reference": [1],
+            "collision_year": [2024], "vehicle_type": [9],
+            "age_of_vehicle": [4], "age_of_driver": [30], "first_point_of_impact": [1],
+        })
+        cot_mau_thuan = "age_of_vehicle"
+    else:
+        goc = nan_nhan.drop_duplicates().iloc[:1].copy()
+        cot_mau_thuan = "age_of_casualty"
+    lap = pd.concat([goc, goc], ignore_index=True)
+    ban_sao = lap.copy(deep=True)
+    sau = lam_sach(lap)
+    assert len(sau) == 1
+    assert thong_ke_lam_sach(lap, sau)["ban_ghi_trung"] == 1
+    pd.testing.assert_frame_equal(lap, ban_sao)
+    lap.loc[1, cot_mau_thuan] = 31
+    with pytest.raises(DuLieuError):
+        lam_sach(lap)
+
+
+@pytest.mark.parametrize("cot", ["sex_of_casualty", "car_passenger", "casualty_class",
+                                 "casualty_injury_based"])
+def test_ma_danh_muc_casualty_ngoai_mien(cot, nan_nhan) -> None:
+    goc = nan_nhan.drop_duplicates().copy()
+    goc[cot] = 999
+    with pytest.raises(DuLieuError, match="ngoài miền"):
+        lam_sach(goc)
+
+
+@pytest.mark.parametrize("cot", ["vehicle_type", "first_point_of_impact"])
+def test_ma_danh_muc_vehicle_ngoai_mien(cot) -> None:
+    goc = pd.DataFrame({
+        "collision_index": ["2024A"], "vehicle_reference": [1],
+        "collision_year": [2024], "vehicle_type": [9],
+        "age_of_vehicle": [4], "age_of_driver": [30], "first_point_of_impact": [1],
+    })
+    goc[cot] = 999
+    with pytest.raises(DuLieuError, match="ngoài miền"):
+        lam_sach(goc)
+
+
+def test_ma_danh_muc_unknown_hop_le(nan_nhan) -> None:
+    goc = nan_nhan.drop_duplicates().assign(sex_of_casualty=9, car_passenger=9)
+    sau = lam_sach(goc)
+    assert sau.sex_of_casualty.tolist() == [9, 9]
+    assert sau.car_passenger.tolist() == [9, 9]
+
+
+@pytest.mark.parametrize("cot", ["age_of_casualty", "casualty_severity", "car_passenger"])
+def test_thong_ke_khong_chap_nhan_xoa_gia_tri_hop_le(nan_nhan, cot) -> None:
+    goc = nan_nhan.drop_duplicates()
+    sau = lam_sach(goc)
+    sau.loc[sau.index[-1], cot] = pd.NA
+    with pytest.raises(DuLieuError, match="không đúng quy tắc"):
+        thong_ke_lam_sach(goc, sau)
+
+
+def test_thong_ke_khong_chap_nhan_tu_dien_o_thieu(nan_nhan) -> None:
+    goc = nan_nhan.drop_duplicates().assign(sex_of_casualty=pd.NA)
+    sau = lam_sach(goc)
+    sau.loc[sau.index[0], "sex_of_casualty"] = 1
+    with pytest.raises(DuLieuError, match="phát sinh"):
+        thong_ke_lam_sach(goc, sau)
+
+
+def test_nhan_thuong_tich_khong_hop_le(nan_nhan) -> None:
+    goc = nan_nhan.drop_duplicates().assign(casualty_severity="khong_ro")
+    with pytest.raises(DuLieuError, match="nhãn danh mục"):
+        lam_sach(goc)

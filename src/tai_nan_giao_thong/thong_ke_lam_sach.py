@@ -7,6 +7,7 @@ from .lam_sach_collisions import chuan_hoa_gioi_han_toc_do
 from .lop_co_so import DuLieuError
 from .tien_ich import (
     chuan_hoa_gio, chuan_hoa_ma_dinh_danh, chuan_hoa_ngay, chuyen_so_nguyen, kiem_tra_bang,
+    xu_ly_ma_thieu,
 )
 
 
@@ -24,6 +25,7 @@ class ThongKeLamSach:
 
     def __init__(self, cau_hinh: CauHinh, ten_bang: str) -> None:
         self._cau_hinh = cau_hinh
+        self._ten_bang = ten_bang
         self._quy_tac = cau_hinh.lay(f"lam_sach.{ten_bang}")
         self._khoa = self._quy_tac["khoa"]
         self._ma_thieu = self._quy_tac.get(
@@ -51,11 +53,48 @@ class ThongKeLamSach:
             raise DuLieuError("Thiếu giá trị khóa khi đối chiếu bảng.")
         return df.set_axis(pd.MultiIndex.from_frame(khoa))
 
+    def _ma_thieu_hop_le(self, s: pd.Series) -> pd.Series:
+        """Chi chap nhan ma thieu theo quy tac cua tung cot, khong suy dien du lieu."""
+        cot = s.name
+        chung = self._cau_hinh.lay("lam_sach.ma_thieu_chung")
+        if self._ten_bang == "collisions":
+            if cot == "speed_limit":
+                return chuan_hoa_gioi_han_toc_do(s, cau_hinh=self._cau_hinh).isna()
+            if cot in ("collision_index", "collision_ref_no"):
+                return chuan_hoa_ma_dinh_danh(s, self._ma_thieu).isna()
+        elif self._ten_bang == "vehicles":
+            if cot == "age_of_vehicle":
+                so = pd.to_numeric(xu_ly_ma_thieu(s, chung), errors="coerce")
+                return xu_ly_ma_thieu(s, chung).isna() | so.isin(
+                    self._quy_tac["tuoi_xe_bat_thuong"]
+                )
+            if cot in ("age_of_driver", "vehicle_reference", "collision_year",
+                       *self._quy_tac["cot_ma_phan_loai"]):
+                return xu_ly_ma_thieu(s, chung).isna()
+            if cot == "collision_index":
+                return chuan_hoa_ma_dinh_danh(s, chung).isna()
+        elif self._ten_bang == "casualties":
+            if cot in ("collision_index", "collision_ref_no"):
+                return chuan_hoa_ma_dinh_danh(s, chung).isna()
+            if cot == "lsoa_of_casualty":
+                return chuan_hoa_ma_dinh_danh(s, [""]).isna()
+            if cot in ("collision_year", "vehicle_reference", "casualty_reference",
+                       *self._quy_tac["cot_ma_thieu"]):
+                return xu_ly_ma_thieu(s, chung).isna()
+        return pd.Series(False, index=s.index)
+
     def _dem_o(self, a: pd.Series, b: pd.Series, dem: dict[str, int]) -> None:
         if a.equals(b):
             return
         thieu_a, thieu_b = a.isna(), b.isna()
-        dem["gia_tri_thieu"] += int((thieu_a ^ thieu_b).sum())
+        # Khong co quy tac dien gia tri thieu bang gia tri moi trong du an.
+        if (thieu_a & ~thieu_b).any():
+            raise DuLieuError(f"Cột {a.name}: phát sinh giá trị từ ô thiếu")
+        moi_thieu = ~thieu_a & thieu_b
+        if moi_thieu.any():
+            if not self._ma_thieu_hop_le(a.loc[moi_thieu]).all():
+                raise DuLieuError(f"Cột {a.name}: chuyển NA không đúng quy tắc")
+            dem["gia_tri_thieu"] += int(moi_thieu.sum())
         du = ~(thieu_a | thieu_b)
         cu, moi = a[du].astype(object), b[du].astype(object)
         doi = cu.ne(moi)
@@ -64,10 +103,18 @@ class ThongKeLamSach:
         cu, moi = cu[doi], moi[doi]
         cot = a.name
         if cot == "casualty_severity" and "ma_thuong_tich" in self._quy_tac:
-            ma = pd.to_numeric(cu, errors="coerce")
-            doi_nhan = ma.map(self._quy_tac["ma_thuong_tich"]).eq(moi)
-            dem["danh_muc_chuan_hoa"] += int(doi_nhan.sum())
-            cu, moi = cu[~doi_nhan], moi[~doi_nhan]
+            bang_ma = self._quy_tac["ma_thuong_tich"]
+            ma_cu = pd.to_numeric(cu, errors="coerce")
+            ma_moi = pd.to_numeric(moi, errors="coerce")
+            nguoc = {nhan.strip().casefold(): ma for ma, nhan in bang_ma.items()}
+            nhan_cu = cu.astype("string").str.strip().str.casefold().map(nguoc)
+            # Ma -> nhan (giao dien tuy chon) hoac nhan -> ma (giao dien chinh).
+            doi_nhan = ma_cu.map(bang_ma).eq(moi).fillna(False)
+            doi_ma = ma_cu.isna() & nhan_cu.notna() & nhan_cu.eq(ma_moi).fillna(False)
+            chuan_nhan = ma_cu.isna() & nhan_cu.map(bang_ma).eq(moi).fillna(False)
+            doi = doi_nhan | doi_ma | chuan_nhan
+            dem["danh_muc_chuan_hoa"] += int(doi.sum())
+            cu, moi = cu[~doi], moi[~doi]
         if cu.empty:
             return
         if cot == "date" and "dinh_dang_ngay" in self._quy_tac:

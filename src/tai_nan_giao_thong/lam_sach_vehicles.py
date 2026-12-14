@@ -8,6 +8,8 @@ from .lop_co_so import BoLamSach, DuLieuError
 
 from .tien_ich import (
     kiem_tra_bang,
+    loai_ban_ghi_trung,
+    kiem_tra_mien_danh_muc,
     xu_ly_ma_thieu,
     chuan_hoa_ma_dinh_danh,
     chuyen_so_nguyen,
@@ -104,6 +106,10 @@ def chuan_hoa_phan_loai_vehicle(
             )
         )
 
+    for cot, mien in c.lay("lam_sach.vehicles.mien_danh_muc").items():
+        if cot in ket_qua.columns:
+            kiem_tra_mien_danh_muc(ket_qua[cot], mien)
+
     return ket_qua
 
 def kiem_tra_nam_vehicle(
@@ -144,7 +150,7 @@ class BoLamSachVehicle(BoLamSach):
         self._cau_hinh = cau_hinh if cau_hinh is not None else CauHinh()
 
     def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Lam sach Vehicle, bao toan bang goc, index va cac cot.
+        """Lam sach Vehicle, loai ban sao trung hoan toan, bao toan bang goc.
 
         Tra ve DataFrame moi; phat sinh DuLieuError neu du lieu
         vi pham quy tac lam sach.
@@ -158,7 +164,7 @@ class BoLamSachVehicle(BoLamSach):
         )
 
         # 2. Chuẩn hóa và kiểm tra khóa chính
-        ket_qua = chuan_hoa_khoa_vehicle(df, cau_hinh=c)
+        ket_qua = chuan_hoa_khoa_vehicle(loai_ban_ghi_trung(df), cau_hinh=c)
 
         # 3. Chuẩn hóa tuổi phương tiện
         ket_qua["age_of_vehicle"] = chuan_hoa_tuoi_vehicle(

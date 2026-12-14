@@ -109,6 +109,11 @@ lam_sach:
        collision_year]
 
     cot_ma_phan_loai: [vehicle_type, first_point_of_impact]
+    # STATS20 2024, giu ma 9/99 "unknown" theo DfT.
+    mien_danh_muc:
+      vehicle_type: [1, 2, 3, 4, 5, 8, 9, 10, 11, 16, 17, 18, 19, 20, 21,
+                     22, 23, 33, 90, 97, 98, 99]
+      first_point_of_impact: [0, 1, 2, 3, 4, 9]
     tuoi_toi_thieu: 0
     tuoi_xe_bat_thuong: [2023]
 
@@ -140,6 +145,13 @@ lam_sach:
 
     tuoi_toi_thieu: 0
     tuoi_toi_da: 120
+
+    # Ma 3 (unknown) trong STATS20 2024, ma 9 trong tep cong khai lich su.
+    mien_danh_muc:
+      sex_of_casualty: [1, 2, 3, 9]
+      car_passenger: [0, 1, 2, 3, 9]
+      casualty_class: [1, 2, 3]
+      casualty_injury_based: [0, 1]
 
     ma_thuong_tich:
       1: Fatal
