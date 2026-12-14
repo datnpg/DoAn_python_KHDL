@@ -3,6 +3,7 @@
 import pandas as pd
 import numpy as np
 
+from .cau_hinh import CauHinh
 from .lop_co_so import DuLieuError
 from .tien_ich import kiem_tra_bang
 
@@ -11,19 +12,22 @@ NHOM_GHE = {1: "Ngồi trước", 2: "Ngồi sau"}
 COT_CAN_THIET = ["casualty_class", "car_passenger", "casualty_severity", *COT_BOI_CANH]
 
 
-def chuan_bi_mau_vi_tri_ngoi(df: pd.DataFrame) -> pd.DataFrame:
+def chuan_bi_mau_vi_tri_ngoi(
+    df: pd.DataFrame, *, cau_hinh: CauHinh | None = None,
+) -> pd.DataFrame:
     """Chọn hành khách ô tô/taxi có vị trí ngồi và mức thương tích hợp lệ."""
+    c = CauHinh() if cau_hinh is None else cau_hinh
     kiem_tra_bang(df, COT_CAN_THIET)
     mau = df.loc[
-        df["casualty_class"].eq(2)
-        & df["vehicle_type"].isin([8, 9])
+        df["casualty_class"].eq(c.lay("phan_tich.ma_hanh_khach"))
+        & df["vehicle_type"].isin(c.lay("phan_tich.ma_xe_o_to_taxi"))
         & df["car_passenger"].isin(NHOM_GHE)
-        & df["casualty_severity"].isin([1, 2, 3]),
+        & df["casualty_severity"].isin(c.lay("lam_sach.casualties.ma_thuong_tich")),
         COT_CAN_THIET,
     ].copy()
     if mau.empty:
         raise DuLieuError("Khong co hanh khach co du thong tin de phan tich vi tri ngoi")
-    mau["is_ksi"] = mau["casualty_severity"].isin([1, 2]).astype(int)
+    mau["is_ksi"] = mau["casualty_severity"].isin(c.lay("phan_tich.ma_ksi")).astype(int)
     return mau
 
 
@@ -37,23 +41,29 @@ def _tinh_ty_le(mau: pd.DataFrame) -> pd.DataFrame:
 
 
 def phan_tich_vi_tri_ngoi(
-    df: pd.DataFrame, so_mau_toi_thieu: int = 30
+    df: pd.DataFrame, so_mau_toi_thieu: int | None = None,
+    *, cau_hinh: CauHinh | None = None,
 ) -> dict[str, object]:
     """Tinh ty le theo tang, chenh lech sau-truoc va chuan hoa theo trong so chung.
 
     chi giu tang co it nhat so_mau_toi_thieu nan nhan o tung vi tri.
     so sanh tho va chuan hoa tren cung tap nan nhan thuoc cac tang duoc giu.
     """
+    c = CauHinh() if cau_hinh is None else cau_hinh
+    if so_mau_toi_thieu is None:
+        so_mau_toi_thieu = c.lay("phan_tich.so_mau_toi_thieu")
+    nam_dau = c.lay("phan_tich.nam_bat_dau")
+    nam_cuoi = c.lay("phan_tich.nam_ket_thuc")
     if type(so_mau_toi_thieu) is not int or so_mau_toi_thieu < 1:
         raise ValueError("so_mau_toi_thieu phai la so nguyen duong")
 
-    mau = chuan_bi_mau_vi_tri_ngoi(df)
+    mau = chuan_bi_mau_vi_tri_ngoi(df, cau_hinh=c)
     tong_the = _tinh_ty_le(mau)
     # Cac ma thieu/khong hop le cua bien kiem soat khong tao thanh tang.
     du_boi_canh = mau.loc[
-        mau["age_band_of_casualty"].isin(range(1, 12))
-        & mau["speed_limit"].gt(0)
-        & mau["collision_year"].isin(range(2021, 2026))
+        mau["age_band_of_casualty"].isin(c.lay("lam_sach.casualties.nhom_tuoi"))
+        & mau["speed_limit"].gt(c.lay("phan_tich.toc_do_lon_hon"))
+        & mau["collision_year"].isin(range(nam_dau, nam_cuoi + 1))
     ].copy()
 
     thong_ke = (
@@ -115,6 +125,7 @@ def bootstrap_vi_tri_ngoi(
     ket_qua: dict[str, object],
     so_lan: int,
     random_state: int,
+    *, cau_hinh: CauHinh | None = None,
 ) -> pd.DataFrame:
     """Tinh khoang tin cay 95% bang Cluster Bootstrap theo vu tai nan."""
 
@@ -130,7 +141,7 @@ def bootstrap_vi_tri_ngoi(
         ["collision_index", *COT_CAN_THIET]
     ].reset_index(drop=True)
 
-    mau = chuan_bi_mau_vi_tri_ngoi(nguon)
+    mau = chuan_bi_mau_vi_tri_ngoi(nguon, cau_hinh=cau_hinh)
 
     mau["collision_index"] = nguon.loc[
         mau.index, "collision_index"
