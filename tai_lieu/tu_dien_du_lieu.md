@@ -40,7 +40,7 @@ Các cột bổ sung giữ mã gốc trong bảng sạch. Khi phân tầng, ch�
 | Mã tốc độ đặc biệt | Ba ô -1 thành NA. | Cả ba xuất hiện năm 2024. Tệp nguồn không có mã 99 ở cột này. |
 | Khác biệt giữa các năm | Dùng danh mục đối chiếu theo kỳ nghiên cứu. | Ví dụ -1 ở cấp đường xuất hiện năm 2025, -1 ở khu vực xuất hiện năm 2023. Sự xuất hiện của mã thiếu chưa chứng minh định nghĩa mã thay đổi. |
 | Bối cảnh thiếu hoặc ngoài miền | Giữ nạn nhân đủ điều kiện trong tỷ lệ thô toàn mẫu. Loại khỏi phân tầng khi thiếu một thành phần bối cảnh. | Một mã thời tiết chưa rõ không mô tả được điều kiện thời tiết. Không áp dụng cùng một danh sách mã thiếu cho mọi cột. |
-| Trùng bản ghi hoặc xung đột khóa | Bộ làm sạch báo lỗi khi khóa trùng. | Tệp vụ có 0 dòng lặp hoàn toàn và 0 khóa vụ lặp. Nhiều xe hoặc nạn nhân cùng một vụ là quan hệ hợp lệ. |
+| Trùng bản ghi hoặc xung đột khóa | Loại các bản sao trùng toàn bộ cột đầu vào, giữ dòng đầu tiên; báo lỗi nếu cùng khóa nhưng nội dung khác nhau sau chuẩn hóa khóa. | Tệp vụ có 0 dòng lặp hoàn toàn và 0 khóa vụ lặp. Nhiều xe hoặc nạn nhân cùng một vụ là quan hệ hợp lệ. |
 | Mô tả tự do | Không trích xuất văn bản trong phân tích này. | Trong 44 cột, tám cột đọc ra dạng văn bản là hai mã vụ, ngày, giờ và bốn mã địa lý/hành chính. Không có trường tường thuật vụ tai nạn. |
 
 ## Quy ước đối chiếu trước và sau
@@ -53,17 +53,31 @@ Chỉ đối chiếu các cột có ở cả hai bảng.
 
 | Chỉ số | Đơn vị và quy ước |
 |---|---|
-| `gia_tri_thieu` | Số ô chuyển giữa có giá trị và NA trên các dòng khớp. Bao gồm mã quy ước thành NA. Hai ô vốn cùng thiếu đóng góp 0. |
+| `gia_tri_thieu` | Số ô có mã thiếu hoặc giá trị bất thường được cấu hình chuyển thành NA trên các dòng khớp. Hai ô vốn cùng thiếu đóng góp 0; chuyển giá trị hợp lệ thành NA hoặc tự điền NA gây lỗi. |
 | `ban_ghi_trung` | Số bản sao ngoài dòng đầu trùng toàn bộ cột nguồn đã được bỏ, với khóa còn đúng một dòng ở bảng sau. Nếu cả khóa bị lọc thì không quy nguyên nhân cho trùng. |
 | `kieu_sai` | Số ô được sửa biểu diễn hoặc kiểu theo quy tắc đã biết, ví dụ bỏ khoảng trắng ở mã, chuyển chuỗi số thành số nguyên hoặc sửa 7:05 thành 07:05. Hai số bằng nhau dù dtype khác và ngày CSV vốn đúng định dạng đều đóng góp 0. |
-| `danh_muc_chuan_hoa` | Số ô có mã thương tích được đổi sang đúng nhãn cấu hình. Việc chỉ đổi dtype sang category mà giữ giá trị đóng góp 0. |
+| `danh_muc_chuan_hoa` | Số ô có nhãn thương tích được chuẩn hóa về mã số hoặc mã số đổi sang nhãn chuẩn theo giao diện tùy chọn. Việc chỉ đổi dtype mà giữ giá trị đóng góp 0. |
 
 Mỗi ô khớp chỉ thuộc tối đa một nhóm. Dòng bị lọc và cột bị bỏ không tạo sự kiện sửa ô.
 Hai bảng chỉ cho biết thay đổi cuối cùng. Khi khóa mâu thuẫn, phát sinh khóa mới hoặc
 thay đổi giá trị không đối chiếu được theo quy tắc, hàm báo `DuLieuError`.
-Tệp mẫu `tests/du_lieu_mau/nan_nhan_lap.csv` có ba dòng. Kiểm thử minh họa loại một
-bản sao đã xác minh trước khi gọi bộ làm sạch, rồi dịch nhãn thương tích. Đáp số lần lượt
-là 1 ô thiếu, 1 dòng trùng, 3 ô sửa biểu diễn và 2 ô đổi nhãn.
+Tệp mẫu tổng hợp `tests/du_lieu_mau/nan_nhan_4_loi.csv` có ba dòng, gồm một bản sao
+hoàn toàn giống nhau, một mã thiếu -1, một mã vụ có khoảng trắng, hai số thứ tự
+nạn nhân được nạp dưới dạng chuỗi và hai nhãn thương tích khác kiểu chữ.
+Kiểm thử gọi trực tiếp `sau = lam_sach(truoc)` rồi `thong_ke_lam_sach(truoc, sau)`.
+Đáp số lần lượt là 1 ô thiếu, 1 dòng trùng, 3 ô sửa biểu diễn và 2 ô chuẩn hóa danh mục.
+Tệp này là minh chứng tổng hợp để kiểm thử tình huống có lỗi, không phải dữ liệu nguồn DfT.
+Giữ mã thương tích 1/2/3 cho phân tích KSI; nhãn Fatal/Serious/Slight không phân biệt
+chữ hoa, chữ thường và khoảng trắng được ánh xạ về đúng mã. Nhãn ngoài bảng mã gây lỗi.
+
+Miền danh mục kiểm tra trong YAML: loại xe và vị trí va chạm đầu tiên; giới tính,
+vị trí hành khách, loại nạn nhân và cách ghi nhận thương tích. Giữ mã 9/99 chưa biết
+khi là mã hợp lệ; không gộp tất cả mã này thành -1. Không loại dòng chỉ vì thuộc
+loại xe ngoài nhóm ô tô/taxi. Mã giới tính 3 (không rõ) và 9 (mã lịch sử) được giữ
+riêng. Đối chiếu [STATS20 2024](https://assets.publishing.service.gov.uk/media/6925a35433d088f6d5da2cf0/STATS20_2024_specification.pdf)
+và mã quan sát được trong notebook; cấu hình cho phép cập nhật khi lược đồ nguồn thay đổi.
+Các miền bối cảnh phân tầng vẫn là quy tắc riêng, không xóa bản ghi chỉ vì không đủ
+điều kiện phân tầng.
 
 ## Bảng Vehicles – Phương tiện
 
@@ -109,8 +123,8 @@ Các mã khác tra cứu trong Open dataset data guide của DfT. Bộ làm sạ
 - Các mã thiếu chung: -1, "-1.0", chuỗi rỗng, NONE, NA, NAN, NULL. Nhận diện không phân biệt chữ hoa/thường và bỏ khoảng trắng thừa.
 - Tuổi xe bằng 2023 được chuyển thành NA theo cấu hình dự án. Điều này không có nghĩa là loại các vụ xảy ra năm 2023.
 - Tuổi phương tiện bằng 0 là hợp lệ; không thay thế giá trị thiếu bằng 0 hoặc trung bình.
-- Khóa chính không được thiếu hoặc trùng lặp. Giá trị sai kiểu, khóa không hợp lệ và năm không nhất quán gây `DuLieuError`.
-- Bộ làm sạch giữ nguyên số dòng và không sửa bảng gốc.
+- Khóa chính phải đầy đủ và duy nhất sau khi bỏ bản sao. Cùng khóa nhưng dữ liệu khác nhau, giá trị sai kiểu, khóa không hợp lệ và năm không nhất quán gây `DuLieuError`.
+- Bộ làm sạch giữ thứ tự các dòng, chỉ bỏ bản sao trùng hoàn toàn nếu có và không sửa bảng gốc.
 
 ### Phân nhóm tuổi phương tiện
 

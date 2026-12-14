@@ -1,3 +1,4 @@
+import logging
 import pandas as pd
 from .lop_co_so import DuLieuError
 
@@ -19,6 +20,8 @@ def kiem_tra_bang(
     Ngoai le:
         DuLieuError: Khi bảng rỗng hoặc thiếu cột.
     """
+    if not isinstance(df, pd.DataFrame) or not df.columns.is_unique:
+        raise DuLieuError("Cần một DataFrame có tên cột duy nhất.")
     if df.empty:
         raise DuLieuError("Bảng dữ liệu rỗng")
 
@@ -215,3 +218,74 @@ def chuan_hoa_danh_muc(
         )
 
     return ket_qua.astype("category")
+
+def loai_ban_ghi_trung(df: pd.DataFrame) -> pd.DataFrame:
+    """Loai bo ban sao trung toan bo cot, giu dong dau tien va ghi nhat ky.
+
+    Tham so:
+        df: Bang nguon, truoc khi chuan hoa.
+    Tra ve:
+        Ban sao neu co dong lap, hoac bang goc neu khong co dong lap.
+        Bo lam sach phai sao chep truoc khi sua gia tri.
+    Ngoai le:
+        DuLieuError: Khi bang khong hop le.
+    """
+    kiem_tra_bang(df, [])
+    lap = df.duplicated(keep="first")
+    so_lap = int(lap.sum())
+    if so_lap:
+        logging.getLogger(__name__).info("Ban ghi trung hoan toan da loai: %d", so_lap)
+        return df.loc[~lap].copy()
+    return df
+
+
+def kiem_tra_mien_danh_muc(s: pd.Series, mien: list[int]) -> None:
+    """Kiem tra ma so theo mien cau hinh, khong coi NA la ma sai.
+
+    Tham so:
+        s: Cot ma da chuan hoa.
+        mien: Danh sach ma duoc chap nhan.
+    Tra ve:
+        None neu hop le.
+    Ngoai le:
+        DuLieuError: Neu co ma ngoai mien hoac cau hinh khong hop le.
+    """
+    if not isinstance(mien, list) or not mien or any(type(x) is not int for x in mien):
+        raise DuLieuError(f"Cột {s.name}: miền danh mục cấu hình không hợp lệ")
+    sai = s.notna() & ~s.isin(mien)
+    if sai.any():
+        mau = s.loc[sai].drop_duplicates().head(5).tolist()
+        raise DuLieuError(f"Cột {s.name}: có mã danh mục ngoài miền: {mau}")
+
+
+def doi_nhan_sang_ma(s: pd.Series, bang_ma: dict[int, str]) -> pd.Series:
+    """Chuyen nhan danh muc (khong phan biet hoa thuong) ve ma so.
+
+    Tham so:
+        s: Cot ma so, chuoi so hoac nhan van ban.
+        bang_ma: Anh xa ma so sang nhan chuan.
+    Tra ve:
+        Series Int64, giu ma so hop le va NA.
+    Ngoai le:
+        DuLieuError: Neu nhan khong xac dinh hoac bang ma mo ho.
+    """
+    if not isinstance(bang_ma, dict) or not bang_ma or any(
+        type(k) is not int or not isinstance(v, str) or not v.strip()
+        for k, v in bang_ma.items()
+    ):
+        raise DuLieuError("Bảng mã danh mục không hợp lệ")
+    nguoc = {v.strip().casefold(): k for k, v in bang_ma.items()}
+    if len(nguoc) != len(bang_ma):
+        raise DuLieuError("Bảng mã có nhãn không duy nhất")
+    so = pd.to_numeric(s, errors="coerce")
+    can_doi = s.notna() & so.isna()
+    if can_doi.any():
+        nhan = s.loc[can_doi].astype("string").str.strip().str.casefold()
+        ma = nhan.map(nguoc)
+        if ma.isna().any():
+            raise DuLieuError(f"Cột {s.name}: có nhãn danh mục không hợp lệ")
+        so = so.copy()
+        so.loc[can_doi] = ma
+    ket_qua = chuyen_so_nguyen(so)
+    kiem_tra_mien_danh_muc(ket_qua, list(bang_ma))
+    return ket_qua

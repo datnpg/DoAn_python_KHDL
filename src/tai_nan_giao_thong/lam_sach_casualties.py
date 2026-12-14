@@ -9,6 +9,9 @@ from .tien_ich import (
     chuan_hoa_ma_dinh_danh,
     chuyen_so_nguyen,
     kiem_tra_bang,
+    loai_ban_ghi_trung,
+    kiem_tra_mien_danh_muc,
+    doi_nhan_sang_ma,
     kiem_tra_khoa,
     xu_ly_ma_thieu,
 )
@@ -99,7 +102,16 @@ class BoLamSachCasualty(BoLamSach):
 
         for cot in self._quy_tac["cot_ma_phan_loai"]:
             if cot in ket_qua.columns:
-                ket_qua[cot] = chuyen_so_nguyen(ket_qua[cot])
+                if cot == "casualty_severity":
+                    ket_qua[cot] = doi_nhan_sang_ma(
+                        ket_qua[cot], self._quy_tac["ma_thuong_tich"]
+                    )
+                else:
+                    ket_qua[cot] = chuyen_so_nguyen(ket_qua[cot])
+
+        for cot, mien in self._quy_tac["mien_danh_muc"].items():
+            if cot in ket_qua.columns:
+                kiem_tra_mien_danh_muc(ket_qua[cot], mien)
 
         if "lsoa_of_casualty" in ket_qua.columns:
             ket_qua["lsoa_of_casualty"] = chuan_hoa_ma_dinh_danh(
@@ -152,7 +164,7 @@ class BoLamSachCasualty(BoLamSach):
         """Kiem tra ma thuong tich 1, 2, 3 va tuy chon chuyen ma thanh nhan."""
         kiem_tra_bang(df, ["casualty_severity"])
         ket_qua = df.copy()
-        ma = chuyen_so_nguyen(ket_qua["casualty_severity"])
+        ma = doi_nhan_sang_ma(ket_qua["casualty_severity"], self._quy_tac["ma_thuong_tich"])
         if ma.isna().any():
             raise DuLieuError("Mức độ thương tích không được thiếu")
         nhan = chuan_hoa_danh_muc(ma, self._quy_tac["ma_thuong_tich"])
@@ -163,13 +175,13 @@ class BoLamSachCasualty(BoLamSach):
         self,
         df: pd.DataFrame
     ) -> pd.DataFrame:
-        """Lam sach bang nan nhan va giu nguyen cac cot dau vao."""
+        """Lam sach bang nan nhan, loai ban sao trung va giu cac cot dau vao."""
 
         # 1. Kiểm tra các cột bắt buộc
         kiem_tra_bang(df, self._quy_tac["cot_bat_buoc"])
 
         # 2. Chuẩn hóa và kiểm tra khóa
-        ket_qua = self.chuan_hoa_khoa(df)
+        ket_qua = self.chuan_hoa_khoa(loai_ban_ghi_trung(df))
 
         # 3. Chuẩn hóa tuổi nạn nhân
         ket_qua["age_of_casualty"] = self.chuan_hoa_tuoi(

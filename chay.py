@@ -104,6 +104,17 @@ def main() -> None:
     print("Vehicles:", df_vehicles_clean.shape)
     print("Casualties:", df_casualties_clean.shape)
 
+    # Dem so dong bi loai va ghi nhat ky rieng tung bang.
+    for ten, truoc, sau in [
+        ("Collisions", df_collisions, df_collisions_clean),
+        ("Vehicles", df_vehicles, df_vehicles_clean),
+        ("Casualties", df_casualties, df_casualties_clean),
+    ]:
+        logging.info(
+            "%s: so_dong_truoc=%d so_dong_sau=%d so_dong_bi_loai=%d",
+            ten, len(truoc), len(sau), len(truoc) - len(sau)
+        )
+
     # Thong ke thay doi truoc va sau khi lam sach
     thong_ke = pd.DataFrame([
         {
@@ -554,6 +565,13 @@ def main() -> None:
             "so_dong_bang_gop": len(df_hop_nhat),
             "so_cot_bang_gop": df_hop_nhat.shape[1]
         },
+
+        "thong_ke_lam_sach": {
+            cot: int(thong_ke[cot].sum())
+            for cot in ("gia_tri_thieu", "ban_ghi_trung", "kieu_sai", "danh_muc_chuan_hoa")
+        },
+        "so_dong_tho": len(df_collisions) + len(df_vehicles) + len(df_casualties),
+        "so_dong_sach": len(df_collisions_clean) + len(df_vehicles_clean) + len(df_casualties_clean),
 
         "ket_qua_phan_tich": {
             "tuoi_phuong_tien": json.loads(
