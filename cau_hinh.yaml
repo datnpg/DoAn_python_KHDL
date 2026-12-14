@@ -4,6 +4,15 @@
 
 seed: 42
 
+# Thong tin bat buoc trong ket_qua/tom_tat.json.
+do_an:
+  nhom: ""  # Dien ma nhom theo danh sach lop truoc khi nop.
+  thanh_vien: ["24110084", "24110009", "24110011"]
+  cau_hoi: >-
+    Ty le nan nhan tu vong hoac thuong nang (KSI) thay doi nhu the nao
+    theo tuoi phuong tien, vi tri ngoi va tuoi nan nhan truoc va sau
+    chuan hoa theo cac bien boi canh?
+
 # ==========================================
 # 1. DUONG DAN
 # ==========================================
