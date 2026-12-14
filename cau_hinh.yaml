@@ -18,6 +18,8 @@ duong_dan:
   vehicles: data/raw/dft-road-casualty-statistics-vehicle-last-5-years.csv
   casualties: data/raw/dft-road-casualty-statistics-casualty-last-5-years.csv
   collisions_sach: data/interim/collisions_clean.csv
+  vehicles_sach: data/interim/vehicles_clean.csv
+  casualties_sach: data/interim/casualties_clean.csv
 
   bang_gop: data/processed/bang_gop.csv
 

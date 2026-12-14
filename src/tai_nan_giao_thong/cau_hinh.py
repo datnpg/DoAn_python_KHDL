@@ -134,11 +134,12 @@ class CauHinh:
 
         # 2. Kiem tra cac duong dan
         cac_duong_dan = [
-            "raw", "external", "interim", "processed",
-            "collisions", "vehicles", "casualties",
-            "bang_gop", "ket_qua", "bang", "hinh",
-            "bao_cao_chat_luong", "tom_tat", "nhat_ky"
-        ]
+        "raw", "external", "interim", "processed",
+        "collisions", "vehicles", "casualties",
+        "collisions_sach", "vehicles_sach", "casualties_sach",
+        "bang_gop", "ket_qua", "bang", "hinh",
+        "bao_cao_chat_luong", "tom_tat", "nhat_ky"
+]
 
         for ten in cac_duong_dan:
             self.duong_dan(ten)

@@ -64,3 +64,73 @@ thay đổi giá trị không đối chiếu được theo quy tắc, hàm báo 
 Tệp mẫu `tests/du_lieu_mau/nan_nhan_lap.csv` có ba dòng. Kiểm thử minh họa loại một
 bản sao đã xác minh trước khi gọi bộ làm sạch, rồi dịch nhãn thương tích. Đáp số lần lượt
 là 1 ô thiếu, 1 dòng trùng, 3 ô sửa biểu diễn và 2 ô đổi nhãn.
+
+## Bảng Vehicles – Phương tiện
+
+Mỗi dòng đại diện cho một phương tiện liên quan đến một vụ tai nạn giao thông.
+
+- **Nguồn:** Department for Transport (DfT), Road Safety Open Data, 2021–2025.
+- **Tệp:** `data/raw/dft-road-casualty-statistics-vehicle-last-5-years.csv`.
+- **Số dòng:** 937.265 theo báo cáo ghép bảng đã lưu.
+- **Số cột nạp và chọn để ghép:** 7.
+- **Khóa chính:** (`collision_index`, `vehicle_reference`).
+- **Khóa ngoại:** `collision_index` tham chiếu đến bảng Collisions.
+
+### Từ điển các thuộc tính
+
+| Tên cột | Kiểu sau làm sạch | Ý nghĩa và đơn vị | Quy tắc xử lý |
+|---|---|---|---|
+| `collision_index` | string | Mã vụ tai nạn. | Loại bỏ khoảng trắng thừa, giữ số 0 đầu; không được thiếu. |
+| `vehicle_reference` | Int64 | Số thứ tự xe trong vụ tai nạn. | Số nguyên dương, không được thiếu; kết hợp với mã vụ tạo khóa duy nhất. |
+| `age_of_vehicle` | Int64 | Tuổi phương tiện, tính bằng năm. | Chuẩn hóa mã thiếu; tuổi phải là số nguyên không âm; giá trị bất thường 2023 chuyển thành NA. |
+| `vehicle_type` | Int64 | Mã loại phương tiện. | Chuẩn hóa mã thiếu, chuyển sang số nguyên. Mã 8 và 9 dùng trong phân tích tuổi xe và vị trí ngồi. |
+| `first_point_of_impact` | Int64 | Vị trí va chạm đầu tiên. | Chuẩn hóa mã thiếu và chuyển sang số nguyên; giữ mã 0 vì có ý nghĩa nghiệp vụ. |
+| `age_of_driver` | Int64 | Tuổi người điều khiển, tính bằng năm. | Chuẩn hóa mã thiếu; tuổi phải là số nguyên không âm. |
+| `collision_year` | Int64 | Năm xảy ra tai nạn. | Không được thiếu; phải trùng với bốn ký tự đầu của collision_index. |
+
+`Int64` là kiểu số nguyên nullable của pandas, hỗ trợ giá trị thiếu.
+
+### Mã phân loại phục vụ nghiên cứu
+
+| Thuộc tính | Mã | Ý nghĩa |
+|---|---:|---|
+| `vehicle_type` | 8 | Taxi hoặc xe thuê có lái |
+| `vehicle_type` | 9 | Ô tô con |
+| `first_point_of_impact` | 0 | Không va chạm |
+| `first_point_of_impact` | 1 | Phía trước |
+| `first_point_of_impact` | 2 | Phía sau |
+| `first_point_of_impact` | 3 | Phía ngoài, xa lề đường (offside) |
+| `first_point_of_impact` | 4 | Phía sát lề đường (nearside) |
+
+Các mã khác tra cứu trong Open dataset data guide của DfT. Bộ làm sạch chuẩn hóa kiểu mã phân loại, không giới hạn toàn bộ bảng Vehicles chỉ còn mã xe 8 và 9.
+
+### Quy tắc xử lý dữ liệu thiếu và kiểm tra chất lượng
+
+- Các mã thiếu chung: -1, "-1.0", chuỗi rỗng, NONE, NA, NAN, NULL. Nhận diện không phân biệt chữ hoa/thường và bỏ khoảng trắng thừa.
+- Tuổi xe bằng 2023 được chuyển thành NA theo cấu hình dự án. Điều này không có nghĩa là loại các vụ xảy ra năm 2023.
+- Tuổi phương tiện bằng 0 là hợp lệ; không thay thế giá trị thiếu bằng 0 hoặc trung bình.
+- Khóa chính không được thiếu hoặc trùng lặp. Giá trị sai kiểu, khóa không hợp lệ và năm không nhất quán gây `DuLieuError`.
+- Bộ làm sạch giữ nguyên số dòng và không sửa bảng gốc.
+
+### Phân nhóm tuổi phương tiện
+
+| Nhóm | Khoảng tuổi (năm) |
+|---|---|
+| 0–5 | Từ 0 đến 5 |
+| 6–10 | Từ 6 đến 10 |
+| 11+ | Từ 11 trở lên |
+
+Nhóm 0–5 là nhóm tham chiếu. Phân tích sử dụng nạn nhân là người điều khiển hoặc hành khách (casualty_class 1, 2) trên ô tô/taxi (vehicle_type 8, 9), có mức thương tích hợp lệ. Tuổi xe hợp lệ là số nguyên hữu hạn, không âm và khác 2023. Tỷ lệ KSI được tính ở cấp nạn nhân, không phải cấp xe.
+
+### Hạn chế dữ liệu
+
+- Tuổi phương tiện bị thiếu; những nạn nhân liên quan đến xe thiếu tuổi có thể khác nhóm đủ thông tin. Theo báo cáo ghép đã lưu, tỷ lệ thiếu tuổi xe ở cấp nạn nhân là 23,5143%, không phải tỷ lệ trên số xe.
+- Dữ liệu không cung cấp đầy đủ quãng đường di chuyển, tình trạng bảo dưỡng và tần suất sử dụng xe để đánh giá rủi ro trên mỗi đơn vị phơi nhiễm.
+- Chỉ kết luận về mối liên hệ mô tả giữa tuổi xe và mức độ thương tích; không khẳng định quan hệ nhân quả.
+
+### Tài liệu tham chiếu
+
+- [DfT – Road safety open data và Open dataset data guide](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data#guidance-and-documentation).
+- [Cấu hình dự án](../cau_hinh.yaml), [bộ làm sạch Vehicles](../src/tai_nan_giao_thong/lam_sach_vehicles.py), [phân tích tuổi phương tiện](../src/tai_nan_giao_thong/phan_tich_tuoi_phuong_tien.py).
+- [Báo cáo chất lượng ghép bảng](../ket_qua/bang/bao_cao_chat_luong_ghep_bang.json).
+
