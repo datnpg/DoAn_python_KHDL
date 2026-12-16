@@ -100,6 +100,72 @@ def test_cau_hinh_khong_thay_doi_du_lieu() -> None:
     assert c.lay("nap.vehicles.cot") == ban_dau
 
 
+def test_repr_chi_hien_ten_tep(tmp_path: Path, du_lieu_mau: dict) -> None:
+    """Nhat ky khong duoc chua duong dan tuyet doi hay noi dung YAML."""
+    du_lieu_mau["bi_mat"] = "gia_tri_rieng"
+    tep = ghi_cau_hinh(tmp_path, du_lieu_mau).rename(tmp_path / "tuy_chon.yaml")
+    c = CauHinh(tep)
+
+    mo_ta = repr(c)
+
+    assert isinstance(mo_ta, str)
+    assert mo_ta == "CauHinh(tep='tuy_chon.yaml')"
+    assert {khoa: c.lay(khoa) for khoa in du_lieu_mau} == du_lieu_mau
+
+
+@pytest.mark.parametrize("khoa", ["seed", "phan_tich.so_mau_toi_thieu", "do_an"])
+def test_getitem_tuong_duong_lay(khoa: str) -> None:
+    c = CauHinh()
+    assert c[khoa] == c.lay(khoa)
+
+
+@pytest.mark.parametrize("khoa", ["phan_tich.khong_ton_tai", "seed.con"])
+def test_getitem_giu_nguyen_ngoai_le(khoa: str) -> None:
+    c = CauHinh()
+    with pytest.raises(DuLieuError) as loi_lay:
+        c.lay(khoa)
+    with pytest.raises(DuLieuError) as loi_getitem:
+        c[khoa]
+
+    assert loi_getitem.type is loi_lay.type
+    assert loi_getitem.value.args == loi_lay.value.args
+
+
+def test_getitem_sao_chep_sau(du_lieu_mau: dict) -> None:
+    c = CauHinh()
+    ban_sao = c["nap.vehicles"]
+    ban_sao["cot"].clear()
+    assert c.lay("nap.vehicles") == du_lieu_mau["nap"]["vehicles"]
+
+
+def test_duong_dan_tuong_doi_hop_le(du_lieu_mau: dict) -> None:
+    ten = "bang_gop"
+    gia_tri = du_lieu_mau["duong_dan"][ten]
+    path = CauHinh._duong_dan_tuong_doi(ten, gia_tri)
+
+    assert path == Path(gia_tri)
+    assert CauHinh().duong_dan(ten) == (ROOT / path).resolve()
+
+
+@pytest.mark.parametrize("gia_tri, loi", [
+    (None, "Duong dan khong hop le"),
+    ("   ", "Duong dan khong hop le"),
+    ("C:/data/bang.csv", "Duong dan phai tuong doi"),
+    ("C:bang.csv", "Duong dan phai tuong doi"),
+])
+def test_duong_dan_tuong_doi_giu_nguyen_loi(
+    tmp_path: Path, du_lieu_mau: dict, gia_tri: object, loi: str
+) -> None:
+    ten = "bang_gop"
+    du_lieu_mau["duong_dan"][ten] = gia_tri
+    with pytest.raises(DuLieuError) as loi_tinh:
+        CauHinh._duong_dan_tuong_doi(ten, gia_tri)
+    with pytest.raises(DuLieuError) as loi_doc:
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
+
+    assert str(loi_tinh.value) == str(loi_doc.value) == f"{loi}: {ten}"
+
+
 # ==========================================
 # 3. KIEM TRA TEP YAML
 # ==========================================

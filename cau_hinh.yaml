@@ -6,7 +6,7 @@ seed: 42
 
 # Thong tin bat buoc trong ket_qua/tom_tat.json.
 do_an:
-  nhom: ""  # Dien ma nhom theo danh sach lop truoc khi nop.
+  nhom: "19"
   thanh_vien: ["24110084", "24110009", "24110011"]
   cau_hoi: >-
     Ty le nan nhan tu vong hoac thuong nang (KSI) thay doi nhu the nao
