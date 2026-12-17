@@ -1,8 +1,8 @@
-# Tai nạn giao thông tại Anh (Great Britain), 2021–2025
+# Tai nạn giao thông tại Great Britain, 2021–2025
 
-[Chạy lần đầu](#bat-dau) · [Chạy lại](#chay-lai) · [Đọc kết quả](#ket-qua) · [Sửa lỗi](#sua-loi) · [Thư mục và thành viên](#thu-muc)
+[Chạy nhanh](#chay-nhanh) · [Chạy lần đầu](#bat-dau) · [Chạy lại](#chay-lai) · [Đọc kết quả](#ket-qua) · [Sửa lỗi](#sua-loi) · [Thư mục và thành viên](#thu-muc)
 
-## Cau hoi phan tich
+## Câu hỏi phân tích
 
 **Tỷ lệ nạn nhân tử vong hoặc bị thương nặng (KSI) khác nhau thế nào theo độ tuổi nạn nhân, tuổi phương tiện và vị trí ngồi trước và sau khi chuẩn hóa theo bối cảnh?**
 
@@ -16,9 +16,11 @@ KSI (*Killed or Seriously Injured*) gồm các trường hợp tử vong hoặc 
 
 Nhóm so sánh tỷ lệ thô và tỷ lệ chuẩn hóa trên cùng tập nạn nhân ở các tầng đủ mẫu. Kết quả mô tả mối liên hệ trong số nạn nhân đã ghi nhận. Dữ liệu này không cho biết xác suất gặp tai nạn trong một chuyến đi hay chứng minh quan hệ nhân quả.
 
-## Nguon du lieu
+<a id="nguon-du-lieu"></a>
 
-Nhóm dùng ba bảng STATS19 giai đoạn **2021–2025** do Bộ Giao thông Vận tải Anh (DfT) công bố. Bấm tên bảng để tải CSV. [Trang công bố và hướng dẫn của DfT](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data#guidance-and-documentation)
+## Nguồn dữ liệu
+
+Nhóm dùng ba bảng STATS19 giai đoạn **2021–2025** do Bộ Giao thông Vận tải Vương quốc Anh (Department for Transport, DfT) công bố. Phạm vi Great Britain gồm England, Scotland và Wales, không bao gồm Bắc Ireland. Bấm tên bảng để tải CSV. [Trang công bố và hướng dẫn của DfT](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data#guidance-and-documentation)
 
 | Bảng | Tên tệp trong `data/raw/` | Một dòng mô tả | Số dòng | Khóa chính |
 |---|---|---|---:|---|
@@ -26,9 +28,26 @@ Nhóm dùng ba bảng STATS19 giai đoạn **2021–2025** do Bộ Giao thông V
 | [Vehicles](https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-vehicle-last-5-years.csv) | `dft-road-casualty-statistics-vehicle-last-5-years.csv` | Một xe trong vụ | 937.265 | `collision_index`, `vehicle_reference` |
 | [Casualties](https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-casualty-last-5-years.csv) | `dft-road-casualty-statistics-casualty-last-5-years.csv` | Một nạn nhân trong vụ | 652.821 | `collision_index`, `casualty_reference` |
 
+**Nguồn và giấy phép dữ liệu.** [Road Safety Data – Department for Transport](https://www.data.gov.uk/dataset/cb7ae6f0-4be6-4935-9277-47e5ce24a11f/road-safety-data). Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+
 Chương trình lấy **Casualties** làm bảng gốc, ghép trái với **Vehicles** theo cặp `collision_index`, `vehicle_reference` và với **Collisions** theo `collision_index`. Mỗi dòng sau ghép vẫn ứng với một nạn nhân.
 
-**Kiểm tra phiên bản dữ liệu.** Các liên kết “last-5-years” có thể đổi nội dung khi DfT công bố năm mới. Để tái lập kết quả 2021–2025, hãy đối chiếu với [kích thước và mã SHA-256 của ba tệp gốc](data/raw/CACH_LAY_DU_LIEU.md). Nếu khác, hãy xin nhóm bản dữ liệu đúng kỳ trước khi đối chiếu kết quả.
+**Kiểm tra phiên bản dữ liệu.** Các liên kết “last-5-years” có thể đổi nội dung khi DfT công bố năm mới. Để tái lập kết quả 2021–2025, hãy đối chiếu với [kích thước và mã SHA-256 của ba tệp gốc](data/raw/CACH_LAY_DU_LIEU.md). Nếu một tệp không khớp, đừng dùng tệp đó để đối chiếu kết quả của nhóm. Nếu không lấy được bản dự phòng bên dưới, hãy xin nhóm bản dữ liệu đúng kỳ.
+
+**Tải dự phòng khi liên kết lỗi hoặc mã không khớp.** Mở [thư mục dữ liệu tại commit `60d6ea7`](https://github.com/datnpg/DoAn_python_KHDL/tree/60d6ea7db2b106f82f7db17621a262536cec4e8c/data/raw). Mở từng CSV và chọn **Download raw file**. Chỉ lấy ba CSV, không thay mã nguồn hiện tại bằng mã cũ. Kiểm tra lại SHA-256 trước khi chạy.
+
+<details>
+<summary>Nếu đã clone đầy đủ lịch sử Git: lấy ba CSV mà không đổi nhánh</summary>
+
+Từ thư mục gốc, chạy lệnh sau trong **cmd**. Chọn tên ZIP khác nếu đã có tệp cùng tên cần giữ.
+
+```bat
+git archive --format=zip --output=du_lieu_60d6ea7.zip 60d6ea7db2b106f82f7db17621a262536cec4e8c -- "data/raw/*.csv"
+```
+
+Giải nén ZIP vào thư mục riêng. Sao lưu các CSV hiện có trước khi chép ba tệp từ `data/raw/` trong bản giải nén sang `data/raw/` của đồ án. Nếu bạn dùng **Download ZIP** thay vì clone hoặc không có commit này, dùng liên kết tải dự phòng bên trên.
+
+</details>
 
 <details>
 <summary>Cách kiểm tra SHA-256 trên Windows</summary>
@@ -46,9 +65,27 @@ Với từng tệp, đối chiếu `Length` (byte) và `Hash` với bảng hư�
 
 <a id="bat-dau"></a>
 
-## Cach chay
+## Cách chạy
 
 Các bước dưới đây dùng **Command Prompt (cmd) trên Windows**. Bạn cần Internet để tải mã nguồn, dữ liệu và thư viện.
+
+<a id="chay-nhanh"></a>
+
+### Chạy nhanh
+
+Nếu đã có Python, mã nguồn và ba CSV [đúng phiên bản](#nguon-du-lieu) trong `data/raw/`, mở **cmd** tại thư mục chứa `chay.py`. Nếu chưa có, bắt đầu từ [bước 1](#buoc-1). Sao lưu kết quả cũ nếu cần giữ lại.
+
+```bat
+python -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
+python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
+python -m pytest tests -q
+```
+
+Nếu đã tạo `.venv`, bỏ qua dòng đầu. Khi cả chương trình và kiểm thử chạy thành công, [đối chiếu kết quả](#doi-chieu) mà không cần chạy lại các bước bên dưới.
+
+<a id="buoc-1"></a>
 
 ### Bước 1. Tải đồ án và mở đúng thư mục
 
@@ -139,6 +176,28 @@ explorer ket_qua\hinh\vi_tri_ngoi
 
 Chương trình lưu ảnh thành tệp. Kiểm tra **Date modified** (Ngày sửa đổi) của `ket_qua/tom_tat.json`, mở bằng Notepad và tìm `"trang_thai": "Thanh cong"`.
 
+<a id="doi-chieu"></a>
+
+### Kết quả mong đợi
+
+Sau khi thấy đủ bốn dòng `[xong]`, đối chiếu các tệp vừa tạo với bảng dưới đây. Các mốc này áp dụng cho ba CSV đúng SHA-256 và cấu hình mặc định.
+
+| Tệp hoặc thư mục | Kết quả cần kiểm tra |
+|---|---|
+| `data/processed/bang_gop.csv` | 652.821 dòng dữ liệu × 27 cột, mỗi dòng là một nạn nhân |
+| `ket_qua/bang/thong_ke_lam_sach.csv` | Tổng cột `gia_tri_thieu` là 413.211 ô. Cả ba bảng đều giữ nguyên số dòng |
+| `ket_qua/bang/` | 22 CSV: 1 bảng làm sạch và 21 bảng phân tích (5 tuổi xe, 6 vị trí ngồi, 10 tuổi nạn nhân). Báo cáo ghép bảng `bao_cao_chat_luong_ghep_bang.json` được tính riêng |
+| `ket_qua/hinh/` | 8 ảnh PNG: 3 về tuổi xe, 1 về vị trí ngồi và 4 về tuổi nạn nhân |
+| `ket_qua/tom_tat.json` | Trạng thái `Thanh cong`, phiên bản Python, thời gian chạy và [kết quả ba hướng phân tích](#ket-qua) |
+
+Để xem trạng thái, số dòng và số cột của bảng ghép mà không mở CSV lớn, chạy:
+
+```bat
+python -c "import json; from pathlib import Path; d=json.loads(Path('ket_qua/tom_tat.json').read_text(encoding='utf-8-sig')); b=d['du_lieu']; print(d['trang_thai'], b['so_dong_bang_gop'], 'x', b['so_cot_bang_gop'])"
+```
+
+Kết quả mong đợi: `Thanh cong 652821 x 27`. Nếu khác, kiểm tra thời điểm tạo báo cáo, mã SHA-256, cấu hình và `ket_qua/nhat_ky.log`.
+
 ### Chạy từng giai đoạn
 
 Để chạy riêng, dùng các lệnh dưới đây theo thứ tự từ thư mục gốc. Khi chạy lại một bước, chương trình xóa `ket_qua/tom_tat.json` và các tệp trạng thái từ bước đó trở đi. Chạy tiếp đến `bieu-do` để tạo lại bản tóm tắt.
@@ -203,7 +262,7 @@ Khi làm xong, gõ `deactivate` hoặc đóng cửa sổ.
 
 <a id="thu-muc"></a>
 
-## Cau truc thu muc
+## Cấu trúc thư mục
 
 | Tệp hoặc thư mục | Dùng để làm gì? |
 |---|---|
@@ -232,7 +291,7 @@ Khi làm xong, gõ `deactivate` hoặc đóng cửa sổ.
 
 Cả ba thành viên cùng tham gia khám phá dữ liệu, kiểm thử và đối chiếu kết quả phân tích. Xem chi tiết trong [bảng phân công](PHAN_CONG.md).
 
-## Danh sach lop
+## Danh sách lớp
 
 Các tệp dưới đây nằm trong [src/tai_nan_giao_thong/](src/tai_nan_giao_thong/).
 
@@ -252,7 +311,7 @@ Các tệp dưới đây nằm trong [src/tai_nan_giao_thong/](src/tai_nan_giao_
 | `KetQuaDoTuoi` | `phan_tich_do_tuoi_nan_nhan.py` | Khai báo cấu trúc `TypedDict` của kết quả phân tích độ tuổi nạn nhân. |
 | `BoVeBieuDo` | `bieu_do.py` | Phân tích bảng ghép và xuất các biểu đồ PNG vào thư mục được chỉ định. |
 
-## Quyet dinh lam sach du lieu
+## Quyết định làm sạch dữ liệu
 
 Trên ba tệp đúng SHA-256, chương trình chuyển **413.211 ô** có mã thiếu hoặc giá trị bất thường thành giá trị thiếu. Một người có thể thiếu cả tuổi và nhóm tuổi. Cả 2.103.887 dòng đầu vào được giữ lại. Xem `ket_qua/bang/thong_ke_lam_sach.csv` và [quy tắc trong YAML](cau_hinh.yaml).
 
@@ -267,7 +326,7 @@ Trên ba tệp đúng SHA-256, chương trình chuyển **413.211 ô** có mã t
 
 <a id="ket-qua"></a>
 
-## Ket qua chinh
+## Kết quả chính
 
 Bảng ghép có **652.821 nạn nhân**, trong đó **137.044 ca KSI**. Cả ba so sánh dưới đây lấy từ `ket_qua/tom_tat.json` và các bảng CSV do `python chay.py` tạo với cấu hình mặc định. Mỗi hướng có tiêu chí chọn mẫu riêng.
 
@@ -350,8 +409,16 @@ Mở `ket_qua/hinh/`, chọn thư mục bên dưới rồi mở ảnh PNG. Các 
 | `tuoi_nan_nhan` | 03 | Xem còn giữ được bao nhiêu phần trăm mẫu khi đổi ngưỡng |
 | `tuoi_nan_nhan` | 04 | Xem khoảng tin cậy 95%. Khoảng càng rộng thì ước lượng càng kém chính xác |
 
-## Moi truong
+## Môi trường
 
 - **Nhóm khuyến nghị** Python 3.14 bản 64-bit. Hướng dẫn trên dùng `cmd` của Windows.
-- **Đã chạy thử** trên Windows 11 với Python 3.14.7, pandas 3.1.1, NumPy 2.5.5, Matplotlib 3.11.2 và pytest 9.2.0. Môi trường này đã chạy toàn bộ chương trình trên STATS19 và bộ kiểm thử.
+- **Môi trường nhóm ghi nhận khi thử nghiệm:** Windows 11, Python 3.14.7. Các phiên bản trong [requirements.txt](requirements.txt) gồm pandas 3.1.1, NumPy 2.5.5, Matplotlib 3.11.2 và pytest 9.2.0.
+- Khi báo cáo kết quả, lấy phiên bản Python từ `ket_qua/tom_tat.json` của lần chạy tương ứng.
 - Sau khi bật môi trường ảo, chạy `python -m pip install -r requirements.txt` rồi `python -m pip check`. Xem [danh sách phiên bản phụ thuộc](requirements.txt) và [các bước cài đặt](#bat-dau).
+
+Sau khi chạy toàn bộ chương trình, dùng lệnh đầu để xem hệ điều hành và Python đang bật. Lệnh thứ hai đọc phiên bản Python và thời gian thực thi (giây) của lần chạy đã ghi trong báo cáo.
+
+```bat
+python -c "import platform; print(platform.system(), platform.release(), platform.python_version())"
+python -c "import json; from pathlib import Path; d=json.loads(Path('ket_qua/tom_tat.json').read_text(encoding='utf-8-sig')); print(d['phien_ban_python'], d['thoi_gian_chay_giay'])"
+```
