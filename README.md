@@ -1,4 +1,4 @@
-g# Tai nạn giao thông tại Great Britain, 2021–2025
+# Tai nạn giao thông tại Great Britain, 2021–2025
 
 [Chạy nhanh](#chay-nhanh) · [Chạy lần đầu](#bat-dau) · [Chạy lại](#chay-lai) · [Đọc kết quả](#ket-qua) · [Sửa lỗi](#sua-loi) · [Thư mục và thành viên](#thu-muc)
 
@@ -174,7 +174,7 @@ Mở `ket_qua/nhat_ky.log` để xem số dòng, thời gian từng giai đoạn
 explorer ket_qua\hinh\vi_tri_ngoi
 ```
 
-Chương trình lưu ảnh thành tệp. Kiểm tra **Date modified** (Ngày sửa đổi) của `ket_qua/tom_tat.json`, mở bằng Notepad và tìm `"trang_thai": "Thanh cong"`.
+Kiểm tra **Date modified** (Ngày sửa đổi) của `ket_qua/chi_tiet.json`, mở bằng Notepad và tìm `"trang_thai": "Thanh cong"`.
 
 <a id="doi-chieu"></a>
 
@@ -188,19 +188,20 @@ Sau khi thấy đủ bốn dòng `[xong]`, đối chiếu các tệp vừa tạo
 | `ket_qua/bang/thong_ke_lam_sach.csv` | Tổng cột `gia_tri_thieu` là 413.211 ô. Cả ba bảng đều giữ nguyên số dòng |
 | `ket_qua/bang/` | 22 CSV: 1 bảng làm sạch và 21 bảng phân tích (5 tuổi xe, 6 vị trí ngồi, 10 tuổi nạn nhân). Báo cáo ghép bảng `bao_cao_chat_luong_ghep_bang.json` được tính riêng |
 | `ket_qua/hinh/` | 8 ảnh PNG: 3 về tuổi xe, 1 về vị trí ngồi và 4 về tuổi nạn nhân |
-| `ket_qua/tom_tat.json` | Trạng thái `Thanh cong`, phiên bản Python, thời gian chạy và [kết quả ba hướng phân tích](#ket-qua) |
+| `ket_qua/tom_tat.json` | Đúng 13 khóa bắt buộc, gồm thông tin nhóm, câu hỏi, nguồn dữ liệu, số dòng, thống kê làm sạch, kết quả chính, danh sách ảnh và bảng, seed, phiên bản Python và thời gian chạy |
+| `ket_qua/chi_tiet.json` | Bốn khóa `trang_thai`, `du_lieu`, `ket_qua_phan_tich` và `bootstrap`. Xem kích thước bảng ghép trong `du_lieu` |
 
 Để xem trạng thái, số dòng và số cột của bảng ghép mà không mở CSV lớn, chạy:
 
 ```bat
-python -c "import json; from pathlib import Path; d=json.loads(Path('ket_qua/tom_tat.json').read_text(encoding='utf-8-sig')); b=d['du_lieu']; print(d['trang_thai'], b['so_dong_bang_gop'], 'x', b['so_cot_bang_gop'])"
+python -c "import json; from pathlib import Path; d=json.loads(Path('ket_qua/chi_tiet.json').read_text(encoding='utf-8')); b=d['du_lieu']; print(d['trang_thai'], b['so_dong_bang_gop'], 'x', b['so_cot_bang_gop'])"
 ```
 
 Kết quả mong đợi: `Thanh cong 652821 x 27`. Nếu khác, kiểm tra thời điểm tạo báo cáo, mã SHA-256, cấu hình và `ket_qua/nhat_ky.log`.
 
 ### Chạy từng giai đoạn
 
-Để chạy riêng, dùng các lệnh dưới đây theo thứ tự từ thư mục gốc. Khi chạy lại một bước, chương trình xóa `ket_qua/tom_tat.json` và các tệp trạng thái từ bước đó trở đi. Chạy tiếp đến `bieu-do` để tạo lại bản tóm tắt.
+Để chạy riêng, dùng các lệnh dưới đây theo thứ tự từ thư mục gốc. Khi chạy lại một bước, chương trình xóa `ket_qua/tom_tat.json`, `ket_qua/chi_tiet.json` và các tệp trạng thái từ bước đó trở đi. Chạy tiếp đến `bieu-do` để tạo lại cả hai báo cáo.
 
 ```bat
 python chay.py --giai-doan nap
@@ -209,7 +210,7 @@ python chay.py --giai-doan phan-tich
 python chay.py --giai-doan bieu-do
 ```
 
-`nap` lưu ba bảng đã đọc vào `data/interim/_chay/`. `lam-sach` làm sạch rồi ghép bảng. `phan-tich` tính các chỉ số, độ nhạy và Bootstrap. `bieu-do` đọc các CSV kết quả để vẽ 8 ảnh PNG và ghi bản tóm tắt.
+`nap` lưu ba bảng đã đọc vào `data/interim/_chay/`. `lam-sach` làm sạch rồi ghép bảng. `phan-tich` tính các chỉ số, độ nhạy và Bootstrap. `bieu-do` đọc các CSV kết quả để vẽ 8 ảnh PNG, ghi bản tóm tắt rồi ghi trạng thái thành công trong bản chi tiết.
 
 Dùng `python chay.py --help` để xem tùy chọn. Lệnh `python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml` tương đương `python chay.py`. Nếu dùng YAML khác, truyền cùng tệp qua `--cau-hinh` cho từng bước.
 
@@ -276,7 +277,7 @@ Khi làm xong, gõ `deactivate` hoặc đóng cửa sổ.
 | [src/tai_nan_giao_thong/](src/tai_nan_giao_thong/) | Mã đọc, làm sạch, ghép, phân tích dữ liệu và vẽ biểu đồ |
 | [notebooks/](notebooks/) | Các sổ tay để xem từng bước khám phá và phân tích dữ liệu |
 | [tests/](tests/) | Các bài kiểm tra tự động |
-| `ket_qua/` | Chứa bảng trong `bang/`, ảnh trong `hinh/`, báo cáo `tom_tat.json` và nhật ký `nhat_ky.log` |
+| `ket_qua/` | Bảng trong `bang/`, ảnh trong `hinh/`, tóm tắt 13 khóa trong `tom_tat.json`, trạng thái và kết quả chi tiết trong `chi_tiet.json`, nhật ký trong `nhat_ky.log` |
 | [reports/do_tuoi/](reports/do_tuoi/) | Các bảng và hình phân tích độ tuổi đã lưu trong kho. CLI ghi kết quả mới vào `ket_qua/` |
 | [tai_lieu/](tai_lieu/) | [Từ điển dữ liệu](tai_lieu/tu_dien_du_lieu.md) và nơi lưu báo cáo, slide |
 | [DUONG_DAN_KHO.txt](DUONG_DAN_KHO.txt) | Địa chỉ kho GitHub |
@@ -323,6 +324,10 @@ Trên ba tệp đúng SHA-256, chương trình chuyển **413.211 ô** có mã t
 | Casualties có 14.106 nạn nhân cùng thiếu tuổi và nhóm tuổi, 6.304 ô thiếu giới tính và 2.926 ô thiếu vị trí ghế (mã `-1`). | Chuyển mã thiếu thành `pd.NA`. Kiểm tra tuổi 0–120, sự khớp nhau giữa tuổi và nhóm tuổi, cùng miền mã giới tính và ghế. | Mỗi hướng chọn mẫu theo thông tin cần dùng, tránh tự gán tuổi hoặc vị trí ghế. |
 
 **Các kiểm tra dự phòng.** Cả ba bảng ghi nhận 0 dòng trùng hoàn toàn, 0 ô sửa sai kiểu và 0 ô chuẩn hóa lại danh mục theo bộ đếm. Khi gặp dòng trùng toàn bộ các cột đã nạp, bộ làm sạch giữ dòng đầu. Khóa thiếu hoặc vẫn trùng sau chuẩn hóa gây `DuLieuError` để tránh ghép sai nạn nhân. Chương trình còn kiểm tra ngày và giờ, đối chiếu năm, chấp nhận mã hoặc nhãn thương tích theo YAML và yêu cầu mức thương tích hợp lệ.
+
+**Quan sát bổ sung trên CSV gốc.** Trong Vehicles, bỏ khoảng trắng ở hai đầu và thống nhất chữ hoa của `generic_make_model` làm thay đổi 1.275 ô và giảm số nhãn phân biệt từ 957 xuống 938. Cột này nằm ngoài bảy cột phương tiện dùng trong phân tích. Trong Collisions, khi pandas 3.1.1 đọc mặc định toàn bộ CSV, mỗi cột `collision_index` và `collision_ref_no` có 5.897 mã bị suy thành số. Riêng `collision_ref_no` mất số 0 đầu ở 5.889 mã. Lỗi phát sinh lúc đọc. Bộ nạp khai báo kiểu chuỗi và giữ nguyên toàn bộ mã. Hai khảo sát này được ghi riêng trong [notebook phương tiện](notebooks/01_explore_vehicles.ipynb) và [notebook vụ tai nạn](notebooks/01_explore_collisions.ipynb).
+
+**Ca mô phỏng trong kiểm thử.** Tệp `tests/du_lieu_mau/nan_nhan_4_loi.csv` chứa dòng lặp, mã thiếu, khóa cần chuẩn hóa và nhãn thương tích viết khác nhau để kiểm tra bộ đếm. Thống kê 413.211 ô ở trên chỉ sử dụng ba CSV gốc.
 
 <a id="ket-qua"></a>
 

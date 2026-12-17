@@ -135,7 +135,7 @@ def test_khong_thay_doi_du_lieu_goc(df_phan_tich):
     1.5
 ])
 def test_so_mau_toi_thieu_khong_hop_le(df_phan_tich, so_mau):
-    with pytest.raises(ValueError):
+    with pytest.raises(DuLieuError, match="so_mau_toi_thieu"):
         phan_tich_tuoi_phuong_tien(
             df_phan_tich,
             so_mau_toi_thieu=so_mau

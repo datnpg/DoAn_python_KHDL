@@ -108,7 +108,7 @@ def test_khong_co_tang_du_mau():
 
 def test_nguong_khong_hop_le():
     """Kiem tra ham phat sinh ValueError khi nguong so mau toi thieu bang 0."""
-    with pytest.raises(ValueError):
+    with pytest.raises(DuLieuError, match="so_mau_toi_thieu"):
         phan_tich_vi_tri_ngoi(tao_mau(), 0)
 
 

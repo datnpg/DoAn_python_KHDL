@@ -86,15 +86,21 @@ def thanh_cong(kq, *giai_doan):
     assert kq.stdout.splitlines() == [f"[xong] {ten}" for ten in giai_doan]
 
 
-def doc_tom_tat(du_an):
-    return json.loads((du_an / "ket_qua/tom_tat.json").read_text(encoding="utf-8"))
+def doc_json(tep):
+    def hang_so_sai(gia_tri):
+        pytest.fail(f"{tep} chua hang so JSON khong hop le: {gia_tri}")
+
+    return json.loads(tep.read_text(encoding="utf-8"), parse_constant=hang_so_sai)
 
 
 def test_tat_ca_va_tung_giai_doan(du_an):
     """Chay mac dinh, chay tach roi doi chieu ket qua va anh."""
     thanh_cong(chay(du_an), *GIAI_DOAN)
-    tom_tat = doc_tom_tat(du_an)
-    assert set(tom_tat) >= {
+    tep_tom_tat = du_an / "ket_qua/tom_tat.json"
+    tep_chi_tiet = du_an / "ket_qua/chi_tiet.json"
+    tom_tat = doc_json(tep_tom_tat)
+    chi_tiet = doc_json(tep_chi_tiet)
+    assert set(tom_tat) == {
         "nhom", "thanh_vien", "cau_hoi", "nguon_du_lieu",
         "so_dong_tho", "so_dong_sach", "thong_ke_lam_sach", "ket_qua",
         "hinh", "bang", "seed", "phien_ban_python", "thoi_gian_chay_giay",
@@ -106,12 +112,32 @@ def test_tat_ca_va_tung_giai_doan(du_an):
     assert tom_tat["so_dong_sach"] == 360
     assert tom_tat["thong_ke_lam_sach"]["ban_ghi_trung"] == 1
     assert tom_tat["thong_ke_lam_sach"]["gia_tri_thieu"] > 0
-    assert tom_tat["du_lieu"]["so_dong_bang_gop"] == 120
+    assert set(chi_tiet) == {"du_lieu", "ket_qua_phan_tich", "bootstrap", "trang_thai"}
+    assert chi_tiet["trang_thai"] == "Thanh cong"
+    assert chi_tiet["du_lieu"]["so_dong_bang_gop"] == 120
+    phan_tich = doc_json(du_an / "data/interim/_chay/phan-tich.json")
+    for khoa in ("du_lieu", "ket_qua_phan_tich", "bootstrap"):
+        assert chi_tiet[khoa] == phan_tich[khoa]
     assert len(tom_tat["bang"]) == 22  # 21 bang phan tich + 1 bang lam sach
     assert len(tom_tat["hinh"]) == 8
+    cac_bang = {
+        "tuoi_phuong_tien": ["tong_the", "so_sanh", "phan_tang", "chat_luong", "do_nhay"],
+        "vi_tri_ngoi": ["tong_the", "so_sanh", "phan_tang", "chat_luong", "do_nhay", "bootstrap"],
+        "tuoi_nan_nhan": ["bang_11_nhom", "bang_5_nhom", "bang_ket_qua_chinh",
+                          "bang_trong_so_chinh", "bang_n", "bang_ksi", "bao_cao_mau",
+                          "bang_nhay_cam_tong_quan", "bang_nhay_cam_theo_tuoi", "bang_bootstrap"],
+    }
+    assert set(tom_tat["bang"]) == {"ket_qua/bang/thong_ke_lam_sach.csv"} | {
+        f"ket_qua/bang/{nhom}/{nhom}_{ten}.csv" for nhom, bang in cac_bang.items() for ten in bang
+    }
+    assert set(tom_tat["hinh"]) == {
+        tep.relative_to(du_an).as_posix() for tep in (du_an / "ket_qua/hinh").rglob("*.png")
+    }
+    san_pham = {}
     for ten in tom_tat["bang"] + tom_tat["hinh"]:
         assert not Path(ten).is_absolute()
         assert (du_an / ten).stat().st_size > 0
+        san_pham[ten] = (du_an / ten).read_bytes()
 
     # Xoa moi san pham sinh ra, chay lai tung giai doan voi YAML tuy chinh.
     for ten in ("data/interim", "data/processed", "ket_qua"):
@@ -122,10 +148,21 @@ def test_tat_ca_va_tung_giai_doan(du_an):
     shutil.rmtree(du_an / "data/raw")
     shutil.rmtree(du_an / "data/processed")
     thanh_cong(chay(du_an, "--giai-doan", "bieu-do", "--cau-hinh", "mau.yaml"), "bieu-do")
-    tom_tat_moi = doc_tom_tat(du_an)
+    assert doc_json(tep_chi_tiet) == chi_tiet
+    for ten, noi_dung in san_pham.items():
+        assert (du_an / ten).read_bytes() == noi_dung, ten
+    tom_tat_moi = doc_json(tep_tom_tat)
     assert {k: v for k, v in tom_tat_moi.items() if k != "thoi_gian_chay_giay"} == {
         k: v for k, v in tom_tat.items() if k != "thoi_gian_chay_giay"
     }
+
+    # Loi khi ghi tep cuoi khong duoc de lai bao cao thanh cong cua lan truoc.
+    tep_chi_tiet.with_suffix(".tmp").mkdir()
+    kq = chay(du_an, "--giai-doan", "bieu-do")
+    assert kq.returncode != 0
+    assert "chi_tiet.tmp" in kq.stderr
+    assert "[xong]" not in kq.stdout
+    assert not tep_tom_tat.exists() and not tep_chi_tiet.exists()
 
 
 def test_giai_doan_sai(du_an):
@@ -136,6 +173,10 @@ def test_giai_doan_sai(du_an):
 
 
 def test_thieu_tep(du_an):
+    thu_muc = du_an / "ket_qua"
+    thu_muc.mkdir()
+    for ten in ("tom_tat.json", "chi_tiet.json"):
+        (thu_muc / ten).write_text("{}", encoding="utf-8")
     tep = next((du_an / "data/raw").glob("*collision*"))
     tep.unlink()
     kq = chay(du_an, "--giai-doan", "nap")
@@ -144,6 +185,8 @@ def test_thieu_tep(du_an):
     assert "[xong]" not in kq.stdout
     assert "Traceback" not in kq.stderr
     assert "Traceback" in (du_an / "ket_qua/nhat_ky.log").read_text(encoding="utf-8")
+    assert not (thu_muc / "tom_tat.json").exists()
+    assert not (thu_muc / "chi_tiet.json").exists()
 
 
 def test_thieu_cot(du_an):

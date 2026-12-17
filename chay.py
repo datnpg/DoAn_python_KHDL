@@ -88,9 +88,10 @@ def doc_trung_gian(cau_hinh: CauHinh, tep: Path, giai_doan: str,
 
 def xoa_trang_thai_sau(cau_hinh: CauHinh, giai_doan: str) -> None:
     """Không dùng kết quả cũ nếu giai đoạn trước được chạy lại hoặc lỗi."""
+    cau_hinh.duong_dan("chi_tiet").unlink(missing_ok=True)
+    cau_hinh.duong_dan("tom_tat").unlink(missing_ok=True)
     for ten in GIAI_DOAN[GIAI_DOAN.index(giai_doan):]:
         tep_trang_thai(cau_hinh, ten).unlink(missing_ok=True)
-    cau_hinh.duong_dan("tom_tat").unlink(missing_ok=True)
 
 
 def tao_ban_ghi(df: pd.DataFrame) -> list[dict]:
@@ -601,7 +602,6 @@ def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
         if not tep.is_file() or tep.stat().st_size == 0:
             raise DuLieuError(f"Thieu hoac rong tep ket qua: {tep}")
     tom_tat.update({
-        "trang_thai": "Thanh cong",
         "nhom": cau_hinh["do_an.nhom"],
         "thanh_vien": cau_hinh["do_an.thanh_vien"],
         "cau_hoi": cau_hinh["do_an.cau_hoi"],
@@ -615,7 +615,15 @@ def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
         "thoi_gian_chay_giay": round(tom_tat["thoi_gian_chay_giay"]
                                     + time.perf_counter() - bat_dau, 2),
     })
-    ghi_json(cau_hinh.duong_dan("tom_tat"), tom_tat)
+    chi_tiet = {ten: tom_tat.pop(ten) for ten in ("du_lieu", "ket_qua_phan_tich", "bootstrap")}
+    chi_tiet["trang_thai"] = "Thanh cong"
+    tep_tom_tat = cau_hinh.duong_dan("tom_tat")
+    ghi_json(tep_tom_tat, tom_tat)
+    try:
+        ghi_json(cau_hinh.duong_dan("chi_tiet"), chi_tiet)
+    except (OSError, TypeError, ValueError):
+        tep_tom_tat.unlink(missing_ok=True)
+        raise
     logging.info("bieu-do: da xuat %d anh PNG va %s", len(hinh), cau_hinh.duong_dan("tom_tat"))
 
 
@@ -630,18 +638,18 @@ def main(argv: list[str] | None = None) -> int:
     tep_log = None
     try:
         cau_hinh = CauHinh(args.cau_hinh)
+        cac_giai_doan = GIAI_DOAN if args.giai_doan == "tat-ca" else (args.giai_doan,)
+        xoa_trang_thai_sau(cau_hinh, cac_giai_doan[0])
         tep_log = cau_hinh.duong_dan("nhat_ky")
         tep_log.parent.mkdir(parents=True, exist_ok=True)
         logging.basicConfig(filename=tep_log, filemode="a", encoding="utf-8",
                             level=cau_hinh.lay("nhat_ky.muc"),
                             format="%(asctime)s | %(levelname)s | %(message)s", force=True)
         logging.info("Bat dau: giai_doan=%s, cau_hinh=%r", args.giai_doan, cau_hinh)
-        cac_giai_doan = GIAI_DOAN if args.giai_doan == "tat-ca" else (args.giai_doan,)
         cac_bang = df_hop_nhat = None
         for giai_doan in cac_giai_doan:
             bat_dau = time.perf_counter()
             logging.info("Bat dau giai doan %s", giai_doan)
-            xoa_trang_thai_sau(cau_hinh, giai_doan)
             if giai_doan == "nap":
                 cac_bang = giai_doan_nap(cau_hinh)
             elif giai_doan == "lam-sach":

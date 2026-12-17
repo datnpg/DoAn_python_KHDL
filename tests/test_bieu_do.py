@@ -78,7 +78,7 @@ def test_ve_bieu_do_cot_chuoi_so_va_nan(df_truc_quan):
 @pytest.mark.parametrize("gia_tri", ["abc", np.inf, -np.inf])
 def test_ve_bieu_do_cot_gia_tri_khong_hop_le(df_truc_quan, gia_tri):
     df = df_truc_quan.assign(gia_tri=[10, gia_tri, 20])
-    with pytest.raises(ValueError):
+    with pytest.raises(DuLieuError, match="gia_tri"):
         ve_bieu_do_cot(df, cot_nhom="nhom_tuoi", cot_gia_tri="gia_tri", tieu_de="Test", nhan_y="%")
 
 
@@ -154,7 +154,7 @@ def test_bang_rong(df_truc_quan):
 def test_ty_le_khong_hop_le(df_truc_quan, cot, gia_tri):
     df_truc_quan[cot] = [gia_tri, 15, 20]
 
-    with pytest.raises(ValueError):
+    with pytest.raises(DuLieuError, match=cot):
         ve_so_sanh_ty_le_ksi(df_truc_quan)
 
 
@@ -201,8 +201,24 @@ def test_luu_bieu_do_sai_dinh_dang(df_truc_quan, tmp_path):
 
     duong_dan = tmp_path / "test.csv"
 
-    with pytest.raises(ValueError):
+    with pytest.raises(DuLieuError, match="test.csv"):
         luu_bieu_do(fig, duong_dan)
+
+
+def test_luu_bieu_do_duong_dan_bi_chan(tmp_path):
+    fig, _ = plt.subplots()
+    tep = tmp_path / "da_ton_tai"
+    tep.touch()
+    with pytest.raises(DuLieuError, match="anh.png") as loi:
+        luu_bieu_do(fig, tep / "anh.png")
+    assert isinstance(loi.value.__cause__, OSError)
+
+
+def test_gioi_han_y_khong_hop_le(df_truc_quan):
+    with pytest.raises(DuLieuError, match="gioi_han_y") as loi:
+        ve_bieu_do_cot(df_truc_quan, cot_nhom="nhom_tuoi", cot_gia_tri="ty_le_tho",
+                       tieu_de="Test", nhan_y="%", gioi_han_y=(0, np.inf))
+    assert isinstance(loi.value.__cause__, ValueError)
 
 
 @pytest.fixture

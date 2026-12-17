@@ -3,6 +3,8 @@
 
 from pathlib import Path
 
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 import numpy as np
 import pandas as pd
 
@@ -13,17 +15,35 @@ from .phan_tich_do_tuoi_nan_nhan import PhanTichDoTuoi
 from .tien_ich import kiem_tra_bang
 
 
-def ve_bieu_do_cot(df: pd.DataFrame, *, cot_nhom: str, cot_gia_tri: str,
-                  tieu_de: str, nhan_y: str, gioi_han_y=None):
-    """Ve bieu do cot va tra ve Figure, Axes; khong sua bang dau vao."""
+def _gia_tri_so(cot: pd.Series) -> pd.Series:
+    try:
+        return pd.to_numeric(cot, errors="raise")
+    except (TypeError, ValueError) as loi:
+        raise DuLieuError(f"Gia tri khong phai so trong cot {cot.name}: {loi}") from loi
+
+
+def ve_bieu_do_cot(
+    df: pd.DataFrame, *, cot_nhom: str, cot_gia_tri: str,
+    tieu_de: str, nhan_y: str, gioi_han_y: tuple[float | None, float | None] | None = None,
+) -> tuple[Figure, Axes]:
+    """Ve bieu do cot, giu nguyen du lieu dau vao.
+
+    Tham so:
+        df, cot_nhom, cot_gia_tri: Bang, cot nhan nhom va cot chieu cao.
+        tieu_de, nhan_y, gioi_han_y: Tieu de, nhan va hai can truc tung.
+    Tra ve:
+        Figure va Axes cua bieu do.
+    Ngoai le:
+        DuLieuError: Khi bang, cot, gia tri hoac gioi han truc khong hop le.
+    """
     import matplotlib.pyplot as plt
 
     kiem_tra_bang(df, [cot_nhom, cot_gia_tri])
 
-    gia_tri = pd.to_numeric(df[cot_gia_tri], errors="raise")
+    gia_tri = _gia_tri_so(df[cot_gia_tri])
 
     if np.isinf(gia_tri.to_numpy(dtype=float, na_value=np.nan)).any():
-        raise ValueError("Gia tri bieu do khong duoc vo han")
+        raise DuLieuError(f"Gia tri cot {cot_gia_tri} khong duoc vo han")
     fig, ax = plt.subplots(figsize=(8, 4.6), layout="constrained")
     bars = ax.bar(df[cot_nhom].astype(str), gia_tri.to_numpy(dtype=float, na_value=np.nan),
                   color="#367a89")
@@ -34,7 +54,11 @@ def ve_bieu_do_cot(df: pd.DataFrame, *, cot_nhom: str, cot_gia_tri: str,
     ax.set_axisbelow(True)
 
     if gioi_han_y is not None:
-        ax.set_ylim(*gioi_han_y)
+        try:
+            ax.set_ylim(*gioi_han_y)
+        except (TypeError, ValueError) as loi:
+            plt.close(fig)
+            raise DuLieuError(f"gioi_han_y khong hop le: {gioi_han_y}") from loi
     else:
         ax.margins(y=.17)
     return fig, ax
@@ -42,17 +66,27 @@ def ve_bieu_do_cot(df: pd.DataFrame, *, cot_nhom: str, cot_gia_tri: str,
 
 def ve_so_sanh_ty_le_ksi(df: pd.DataFrame, *, cot_nhom: str = "nhom_tuoi",
                          cot_tho: str = "ty_le_tho",
-                         cot_chuan_hoa: str = "ty_le_chuan_hoa"):
-    """So sanh ty le KSI tho va chuan hoa tren cung mau bang cot ghep."""
+                         cot_chuan_hoa: str = "ty_le_chuan_hoa") -> tuple[Figure, Axes]:
+    """So sanh ty le KSI tho va chuan hoa tren cung mau bang cot ghep.
+
+    Tham so:
+        df, cot_nhom: Bang va cot nhan nhom.
+        cot_tho, cot_chuan_hoa: Hai cot chua ty le phan tram.
+    Tra ve:
+        Figure va Axes cua bieu do.
+    Ngoai le:
+        DuLieuError: Khi bang hoac cot khong hop le, ty le thieu hoac ngoai [0, 100].
+    """
     import matplotlib.pyplot as plt
 
     kiem_tra_bang(df, [cot_nhom, cot_tho, cot_chuan_hoa])
 
-    values = df[[cot_tho, cot_chuan_hoa]].apply(pd.to_numeric, errors="raise")
+    values = df[[cot_tho, cot_chuan_hoa]].apply(_gia_tri_so)
 
-    if (values.isna().any().any() or not values.ge(0).all().all()
-            or not values.le(100).all().all()):
-        raise ValueError("Ty le KSI phai nam trong [0, 100] va khong thieu")
+    cot_sai = values.isna().any() | ~values.ge(0).all() | ~values.le(100).all()
+    if cot_sai.any():
+        raise DuLieuError(f"Ty le KSI cot {list(values.columns[cot_sai])} "
+                          "phai nam trong [0, 100] va khong thieu")
     x = np.arange(len(df))
     fig, ax = plt.subplots(figsize=(8.5, 4.8), layout="constrained")
 
@@ -69,13 +103,24 @@ def ve_so_sanh_ty_le_ksi(df: pd.DataFrame, *, cot_nhom: str = "nhom_tuoi",
     return fig, ax
 
 
-def luu_bieu_do(fig, duong_dan: str | Path, *, dpi: int = 180) -> Path:
-    """Luu Figure ra tep anh, tu tao thu muc neu chua co."""
+def luu_bieu_do(fig: Figure, duong_dan: str | Path, *, dpi: int = 180) -> Path:
+    """Luu Figure ra tep anh, tu tao thu muc neu chua co.
+
+    Tham so:
+        fig, duong_dan, dpi: Bieu do, tep dich va do phan giai.
+    Tra ve:
+        Duong dan tep da ghi.
+    Ngoai le:
+        DuLieuError: Khi dinh dang, duong dan hoac tham so xuat anh khong hop le.
+    """
     path = Path(duong_dan)
     if path.suffix.lower() not in {".png", ".pdf", ".svg"}:
-        raise ValueError("Chi ho tro PNG, PDF, SVG")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=dpi, bbox_inches="tight")
+        raise DuLieuError(f"Chi ho tro PNG, PDF, SVG: {path}")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(path, dpi=dpi, bbox_inches="tight")
+    except (OSError, TypeError, ValueError) as loi:
+        raise DuLieuError(f"Khong ghi duoc bieu do {path} (dpi={dpi}): {loi}") from loi
     return path
 
 

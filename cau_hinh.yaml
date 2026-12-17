@@ -37,6 +37,7 @@ duong_dan:
   hinh: ket_qua/hinh
   bao_cao_chat_luong: ket_qua/bang/bao_cao_chat_luong_ghep_bang.json
   tom_tat: ket_qua/tom_tat.json
+  chi_tiet: ket_qua/chi_tiet.json
   nhat_ky: ket_qua/nhat_ky.log
 
 # ==========================================

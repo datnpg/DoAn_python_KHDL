@@ -183,11 +183,13 @@ class CauHinh:
         "collisions", "vehicles", "casualties",
         "collisions_sach", "vehicles_sach", "casualties_sach",
         "bang_gop", "ket_qua", "bang", "hinh",
-        "bao_cao_chat_luong", "tom_tat", "nhat_ky"
+        "bao_cao_chat_luong", "tom_tat", "chi_tiet", "nhat_ky"
 ]
 
         for ten in cac_duong_dan:
             self.duong_dan(ten)
+        if self.duong_dan("chi_tiet") == self.duong_dan("tom_tat"):
+            raise DuLieuError("Duong dan chi_tiet va tom_tat phai khac nhau")
 
         # 3. Kiem tra seed
         if type(self.seed) is not int or self.seed < 0:

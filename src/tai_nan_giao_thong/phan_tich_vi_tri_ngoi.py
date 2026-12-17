@@ -48,6 +48,15 @@ def phan_tich_vi_tri_ngoi(
 
     chi giu tang co it nhat so_mau_toi_thieu nan nhan o tung vi tri.
     so sanh tho va chuan hoa tren cung tap nan nhan thuoc cac tang duoc giu.
+
+    Tham so:
+        df: Bang ghep muc nan nhan.
+        so_mau_toi_thieu: So nguoi toi thieu moi vi tri trong tang, mac dinh theo YAML.
+        cau_hinh: Cau hinh phan tich.
+    Tra ve:
+        Cac bang tong the, phan tang, so sanh va so dem mau.
+    Ngoai le:
+        DuLieuError: Khi du lieu, nguong mau hoac mau giu lai khong hop le.
     """
     c = CauHinh() if cau_hinh is None else cau_hinh
     if so_mau_toi_thieu is None:
@@ -55,7 +64,7 @@ def phan_tich_vi_tri_ngoi(
     nam_dau = c.lay("phan_tich.nam_bat_dau")
     nam_cuoi = c.lay("phan_tich.nam_ket_thuc")
     if type(so_mau_toi_thieu) is not int or so_mau_toi_thieu < 1:
-        raise ValueError("so_mau_toi_thieu phai la so nguyen duong")
+        raise DuLieuError("so_mau_toi_thieu phai la so nguyen duong")
 
     mau = chuan_bi_mau_vi_tri_ngoi(df, cau_hinh=c)
     tong_the = _tinh_ty_le(mau)

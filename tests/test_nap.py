@@ -30,26 +30,26 @@ def test_tep_hop_le(csv_mau):
 
 
 def test_tep_khong_ton_tai(tmp_path):
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(DuLieuError, match="khong_co.csv"):
         kiem_tra_tep(tmp_path / "khong_co.csv")
 
 
 def test_duong_dan_la_thu_muc(tmp_path):
-    with pytest.raises(ValueError, match="khong phai la tep"):
+    with pytest.raises(DuLieuError, match="khong phai la tep"):
         kiem_tra_tep(tmp_path)
 
 
 def test_tep_sai_dinh_dang(tmp_path):
     tep = tmp_path / "mau.txt"
     tep.write_text("abc", encoding="utf-8")
-    with pytest.raises(ValueError, match="khong co dinh dang CSV"):
+    with pytest.raises(DuLieuError, match="khong co dinh dang CSV"):
         kiem_tra_tep(tep)
 
 
 def test_tep_rong(tmp_path):
     tep = tmp_path / "rong.csv"
     tep.touch()
-    with pytest.raises(ValueError, match="CSV rong"):
+    with pytest.raises(DuLieuError, match="CSV rong"):
         kiem_tra_tep(tep)
 
 
@@ -62,7 +62,7 @@ def test_du_cot():
 
 def test_thieu_cot():
     df = pd.DataFrame({"a": [1]})
-    with pytest.raises(ValueError, match="Thieu cac cot bat buoc") as loi:
+    with pytest.raises(DuLieuError, match="Thieu cac cot bat buoc") as loi:
         kiem_tra_cot_bat_buoc(df, cot_bat_buoc=["a", "b", "c"])
     assert "['b', 'c']" in str(loi.value)
 
@@ -80,22 +80,22 @@ def test_doc_csv(csv_mau):
 
 
 def test_doc_csv_thieu_cot(csv_mau):
-    with pytest.raises(ValueError, match="Thieu cac cot bat buoc"):
+    with pytest.raises(DuLieuError, match="Thieu cac cot bat buoc"):
         doc_csv(csv_mau, usecols=["khong_co"])
 
 
 def test_usecols_rong(csv_mau):
-    with pytest.raises(ValueError, match="khong duoc rong"):
+    with pytest.raises(DuLieuError, match="khong duoc rong"):
         doc_csv(csv_mau, usecols=[])
 
 
 def test_usecols_sai_kieu(csv_mau):
-    with pytest.raises(TypeError, match="phai la list"):
+    with pytest.raises(DuLieuError, match="phai la list"):
         doc_csv(csv_mau, usecols="collision_index")
 
 
 def test_ten_cot_sai_kieu(csv_mau):
-    with pytest.raises(TypeError, match="phai la chuoi"):
+    with pytest.raises(DuLieuError, match="phai la chuoi"):
         doc_csv(csv_mau, usecols=[123])
 
 
@@ -104,6 +104,14 @@ def test_doc_csv_tuy_chinh(tmp_path):
     tep.write_text("ten;tuoi\nHà;20\n", encoding="utf-8-sig")
     df = doc_csv(tep, usecols=["ten", "tuoi"], sep=";", encoding="utf-8-sig")
     assert df.iloc[0].tolist() == ["Hà", 20]
+
+
+def test_doc_csv_sai_cu_phap(tmp_path):
+    tep = tmp_path / "loi.csv"
+    tep.write_text('ma,ten\n1,"nhan chua dong\n', encoding="utf-8")
+    with pytest.raises(DuLieuError, match="loi.csv") as loi:
+        doc_csv(tep, usecols=["ma", "ten"])
+    assert isinstance(loi.value.__cause__, pd.errors.ParserError)
 
 # 4. Ba ham nap du lieu
 
@@ -201,7 +209,7 @@ def test_nap_du_lieu_khong_ton_tai(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("ham_nap", [nap_vehicle, nap_collision, nap_casualty])
 def test_nap_thieu_cot(csv_mau, ham_nap):
-    with pytest.raises(ValueError, match="Thieu cac cot bat buoc"):
+    with pytest.raises(DuLieuError, match="Thieu cac cot bat buoc"):
         ham_nap(csv_mau)
 
 
@@ -217,13 +225,13 @@ def test_luu_csv(tmp_path):
 
 
 def test_luu_sai_dinh_dang(tmp_path):
-    with pytest.raises(ValueError, match="dinh dang CSV"):
+    with pytest.raises(DuLieuError, match="dinh dang CSV"):
         luu_csv(pd.DataFrame({"a": [1]}), tmp_path / "mau.txt")
 
 
 def test_khong_ghi_de(csv_mau):
     noi_dung_cu = csv_mau.read_bytes()
-    with pytest.raises(FileExistsError):
+    with pytest.raises(DuLieuError, match="mau.csv"):
         luu_csv(pd.DataFrame({"a": [1]}), csv_mau)
     assert csv_mau.read_bytes() == noi_dung_cu
 

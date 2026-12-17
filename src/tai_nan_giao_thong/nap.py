@@ -10,16 +10,16 @@ def kiem_tra_tep(duong_dan: str | Path) -> Path:
     duong_dan = Path(duong_dan)
 
     if not duong_dan.exists():
-        raise FileNotFoundError(f"Duong dan khong ton tai: {duong_dan}")
+        raise DuLieuError(f"Duong dan khong ton tai: {duong_dan}")
 
     if not duong_dan.is_file():
-        raise ValueError(f"Duong dan khong phai la tep: {duong_dan}")
+        raise DuLieuError(f"Duong dan khong phai la tep: {duong_dan}")
 
     if duong_dan.suffix.lower() != ".csv":
-        raise ValueError(f"Tep khong co dinh dang CSV: {duong_dan}")
+        raise DuLieuError(f"Tep khong co dinh dang CSV: {duong_dan}")
 
     if duong_dan.stat().st_size == 0:
-        raise ValueError(f"Tep CSV rong: {duong_dan}")
+        raise DuLieuError(f"Tep CSV rong: {duong_dan}")
 
     return duong_dan
 
@@ -33,7 +33,7 @@ def kiem_tra_cot_bat_buoc(
     cot_thieu = [cot for cot in cot_bat_buoc if cot not in df.columns]
 
     if cot_thieu:
-        raise ValueError(f"Thieu cac cot bat buoc: {cot_thieu}")
+        raise DuLieuError(f"Thieu cac cot bat buoc: {cot_thieu}")
 
 
 def doc_csv(
@@ -44,36 +44,37 @@ def doc_csv(
     sep: str = ",",
     dtype: dict[str, str] | None = None
 ) -> pd.DataFrame:
-    """Doc cac cot can thiet tu tep CSV."""
+    """Doc cac cot can thiet tu tep CSV.
+
+    Tham so:
+        duong_dan: Tep CSV dau vao.
+        usecols: Danh sach ten cot can doc.
+        encoding, sep, dtype: Bang ma, dau phan cach va kieu cot khi doc.
+    Tra ve:
+        DataFrame gom cac cot duoc chon.
+    Ngoai le:
+        DuLieuError: Khi tep, cot hoac tham so doc khong hop le.
+    """
     duong_dan = kiem_tra_tep(duong_dan)
 
     if not isinstance(usecols, list):
-        raise TypeError("usecols phai la list")
+        raise DuLieuError("usecols phai la list")
 
     if not usecols:
-        raise ValueError("Danh sach cot khong duoc rong")
+        raise DuLieuError("usecols khong duoc rong")
 
     if not all(isinstance(cot, str) for cot in usecols):
-        raise TypeError("Ten cot phai la chuoi")
+        raise DuLieuError("Ten cot trong usecols phai la chuoi")
 
-    # Chi doc tieu de de kiem tra cot bat buoc
-    df_header = pd.read_csv(
-        duong_dan,
-        encoding=encoding,
-        sep=sep,
-        nrows=0
-    )
-    kiem_tra_cot_bat_buoc(df_header, cot_bat_buoc=usecols)
-
-    # Doc du lieu, bao toan kieu cot duoc chi dinh
-    return pd.read_csv(
-        duong_dan,
-        usecols=usecols,
-        encoding=encoding,
-        sep=sep,
-        dtype=dtype,
-        low_memory=False
-    )
+    try:
+        df_header = pd.read_csv(duong_dan, encoding=encoding, sep=sep, nrows=0)
+        kiem_tra_cot_bat_buoc(df_header, cot_bat_buoc=usecols)
+        return pd.read_csv(
+            duong_dan, usecols=usecols, encoding=encoding, sep=sep,
+            dtype=dtype, low_memory=False,
+        )
+    except (OSError, ValueError, TypeError, DuLieuError) as loi:
+        raise DuLieuError(f"Khong doc duoc tep {duong_dan}: {loi}") from loi
 
 
 class BoNapDuLieu:
@@ -102,9 +103,7 @@ class BoNapDuLieu:
             DataFrame gom cac cot trong cau hinh.
 
         Ngoai le:
-            DuLieuError: Khi ten bang khong co trong cau hinh.
-            ValueError: Khi tep hoac cot khong hop le.
-            FileNotFoundError: Khi tep khong ton tai.
+            DuLieuError: Khi ten bang, tep CSV hoac cot khong hop le.
         """
         return doc_csv(
             duong_dan,
@@ -234,21 +233,31 @@ def luu_csv(
     index: bool = False,
     ghi_de: bool = False
 ) -> None:
-    """Luu DataFrame thanh CSV, mac dinh khong ghi de."""
+    """Luu DataFrame thanh CSV, mac dinh khong ghi de.
+
+    Tham so:
+        df, duong_dan: Bang can luu va tep dich.
+        encoding, sep, index: Bang ma, dau phan cach va tuy chon ghi chi muc.
+        ghi_de: Cho phep thay noi dung tep cu.
+    Tra ve:
+        None.
+    Ngoai le:
+        DuLieuError: Khi duong dan sai, tep da ton tai ma chua cho
+            ghi de, hoac khong ghi duoc CSV.
+    """
     duong_dan = Path(duong_dan)
 
     if duong_dan.suffix.lower() != ".csv":
-        raise ValueError(f"Tep phai co dinh dang CSV: {duong_dan}")
+        raise DuLieuError(f"Tep phai co dinh dang CSV: {duong_dan}")
 
     if duong_dan.exists() and not ghi_de:
-        raise FileExistsError(f"Tep da ton tai: {duong_dan}")
+        raise DuLieuError(f"Tep da ton tai: {duong_dan}")
 
-    duong_dan.parent.mkdir(parents=True, exist_ok=True)
-
-    df.to_csv(
-        duong_dan,
-        encoding=encoding,
-        sep=sep,
-        index=index,
-        mode="w" if ghi_de else "x"
-    )
+    try:
+        duong_dan.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(
+            duong_dan, encoding=encoding, sep=sep, index=index,
+            mode="w" if ghi_de else "x",
+        )
+    except (OSError, ValueError, TypeError) as loi:
+        raise DuLieuError(f"Khong ghi duoc tep {duong_dan}: {loi}") from loi

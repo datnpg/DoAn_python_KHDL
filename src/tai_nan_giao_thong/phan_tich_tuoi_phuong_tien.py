@@ -16,7 +16,17 @@ def phan_tich_tuoi_phuong_tien(
     df: pd.DataFrame, so_mau_toi_thieu: int | None = None,
     *, cau_hinh: CauHinh | None = None,
 ) -> dict:
-    """So sanh KSI tho va chuan hoa truc tiep tren cung mau co boi canh."""
+    """So sanh KSI tho va chuan hoa truc tiep tren cung mau co boi canh.
+
+    Tham so:
+        df: Bang ghep muc nan nhan.
+        so_mau_toi_thieu: So nguoi toi thieu moi nhom trong tang, mac dinh theo YAML.
+        cau_hinh: Cau hinh phan tich.
+    Tra ve:
+        Cac bang tong the, so sanh, phan tang, chat luong va so dem mau.
+    Ngoai le:
+        DuLieuError: Khi du lieu, nguong mau hoac mau giu lai khong hop le.
+    """
     c = CauHinh() if cau_hinh is None else cau_hinh
     if so_mau_toi_thieu is None:
         so_mau_toi_thieu = c.lay("phan_tich.so_mau_toi_thieu")
@@ -28,7 +38,7 @@ def phan_tich_tuoi_phuong_tien(
     moc_tuoi = c.lay("phan_tich.tuoi_phuong_tien.moc_chia_tuoi")
     kiem_tra_bang(df, COT_CAN_THIET)
     if type(so_mau_toi_thieu) is not int or so_mau_toi_thieu < 1:
-        raise ValueError("so_mau_toi_thieu phai la so nguyen duong")
+        raise DuLieuError("so_mau_toi_thieu phai la so nguyen duong")
     if df[COT_CAN_THIET[:2]].isna().any().any() or df.duplicated(COT_CAN_THIET[:2]).any():
         raise DuLieuError("Khoa nan nhan thieu hoac trung lap")
 
