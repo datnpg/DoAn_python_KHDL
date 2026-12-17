@@ -1,8 +1,8 @@
-# Tai nạn giao thông tại Great Britain, 2021–2025
+g# Tai nạn giao thông tại Great Britain, 2021–2025
 
 [Chạy nhanh](#chay-nhanh) · [Chạy lần đầu](#bat-dau) · [Chạy lại](#chay-lai) · [Đọc kết quả](#ket-qua) · [Sửa lỗi](#sua-loi) · [Thư mục và thành viên](#thu-muc)
 
-## Câu hỏi phân tích
+## Cau hoi phan tich
 
 **Tỷ lệ nạn nhân tử vong hoặc bị thương nặng (KSI) khác nhau thế nào theo độ tuổi nạn nhân, tuổi phương tiện và vị trí ngồi trước và sau khi chuẩn hóa theo bối cảnh?**
 
@@ -18,7 +18,7 @@ Nhóm so sánh tỷ lệ thô và tỷ lệ chuẩn hóa trên cùng tập nạn
 
 <a id="nguon-du-lieu"></a>
 
-## Nguồn dữ liệu
+## Nguon du lieu
 
 Nhóm dùng ba bảng STATS19 giai đoạn **2021–2025** do Bộ Giao thông Vận tải Vương quốc Anh (Department for Transport, DfT) công bố. Phạm vi Great Britain gồm England, Scotland và Wales, không bao gồm Bắc Ireland. Bấm tên bảng để tải CSV. [Trang công bố và hướng dẫn của DfT](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data#guidance-and-documentation)
 
@@ -65,7 +65,7 @@ Với từng tệp, đối chiếu `Length` (byte) và `Hash` với bảng hư�
 
 <a id="bat-dau"></a>
 
-## Cách chạy
+## Cach chay
 
 Các bước dưới đây dùng **Command Prompt (cmd) trên Windows**. Bạn cần Internet để tải mã nguồn, dữ liệu và thư viện.
 
@@ -262,7 +262,7 @@ Khi làm xong, gõ `deactivate` hoặc đóng cửa sổ.
 
 <a id="thu-muc"></a>
 
-## Cấu trúc thư mục
+## Cau truc thu muc
 
 | Tệp hoặc thư mục | Dùng để làm gì? |
 |---|---|
@@ -291,7 +291,7 @@ Khi làm xong, gõ `deactivate` hoặc đóng cửa sổ.
 
 Cả ba thành viên cùng tham gia khám phá dữ liệu, kiểm thử và đối chiếu kết quả phân tích. Xem chi tiết trong [bảng phân công](PHAN_CONG.md).
 
-## Danh sách lớp
+## Danh sach lop
 
 Các tệp dưới đây nằm trong [src/tai_nan_giao_thong/](src/tai_nan_giao_thong/).
 
@@ -311,7 +311,7 @@ Các tệp dưới đây nằm trong [src/tai_nan_giao_thong/](src/tai_nan_giao_
 | `KetQuaDoTuoi` | `phan_tich_do_tuoi_nan_nhan.py` | Khai báo cấu trúc `TypedDict` của kết quả phân tích độ tuổi nạn nhân. |
 | `BoVeBieuDo` | `bieu_do.py` | Phân tích bảng ghép và xuất các biểu đồ PNG vào thư mục được chỉ định. |
 
-## Quyết định làm sạch dữ liệu
+## Quyet dinh lam sach du lieu
 
 Trên ba tệp đúng SHA-256, chương trình chuyển **413.211 ô** có mã thiếu hoặc giá trị bất thường thành giá trị thiếu. Một người có thể thiếu cả tuổi và nhóm tuổi. Cả 2.103.887 dòng đầu vào được giữ lại. Xem `ket_qua/bang/thong_ke_lam_sach.csv` và [quy tắc trong YAML](cau_hinh.yaml).
 
@@ -326,7 +326,7 @@ Trên ba tệp đúng SHA-256, chương trình chuyển **413.211 ô** có mã t
 
 <a id="ket-qua"></a>
 
-## Kết quả chính
+## Ket qua chinh
 
 Bảng ghép có **652.821 nạn nhân**, trong đó **137.044 ca KSI**. Cả ba so sánh dưới đây lấy từ `ket_qua/tom_tat.json` và các bảng CSV do `python chay.py` tạo với cấu hình mặc định. Mỗi hướng có tiêu chí chọn mẫu riêng.
 
@@ -409,7 +409,7 @@ Mở `ket_qua/hinh/`, chọn thư mục bên dưới rồi mở ảnh PNG. Các 
 | `tuoi_nan_nhan` | 03 | Xem còn giữ được bao nhiêu phần trăm mẫu khi đổi ngưỡng |
 | `tuoi_nan_nhan` | 04 | Xem khoảng tin cậy 95%. Khoảng càng rộng thì ước lượng càng kém chính xác |
 
-## Môi trường
+## Moi truong
 
 - **Nhóm khuyến nghị** Python 3.14 bản 64-bit. Hướng dẫn trên dùng `cmd` của Windows.
 - **Môi trường nhóm ghi nhận khi thử nghiệm:** Windows 11, Python 3.14.7. Các phiên bản trong [requirements.txt](requirements.txt) gồm pandas 3.1.1, NumPy 2.5.5, Matplotlib 3.11.2 và pytest 9.2.0.
