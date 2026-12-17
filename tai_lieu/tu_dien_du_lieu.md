@@ -148,3 +148,88 @@ Nhóm 0–5 là nhóm tham chiếu. Phân tích sử dụng nạn nhân là ngư
 - [Cấu hình dự án](../cau_hinh.yaml), [bộ làm sạch Vehicles](../src/tai_nan_giao_thong/lam_sach_vehicles.py), [phân tích tuổi phương tiện](../src/tai_nan_giao_thong/phan_tich_tuoi_phuong_tien.py).
 - [Báo cáo chất lượng ghép bảng](../ket_qua/bang/bao_cao_chat_luong_ghep_bang.json).
 
+## Bảng Casualties
+
+Mỗi dòng ghi nhận một người bị thương hoặc tử vong trong một vụ tai nạn. Tệp `data/raw/dft-road-casualty-statistics-casualty-last-5-years.csv` của nhóm có **652.821 nạn nhân thuộc 513.801 vụ** trong giai đoạn 2021–2025.
+
+### Kích thước và khóa liên kết
+
+| Bước | Số dòng | Số cột | Phạm vi |
+|---|---:|---:|---|
+| Đọc CSV trong notebook 01 và 02 | 652.821 | 24 | Toàn bộ thuộc tính nguồn |
+| Nạp theo `nap.casualties.cot` và làm sạch | 652.821 | 13 | Các cột được cấu hình để nạp. Bộ làm sạch giữ các cột đầu vào. |
+| Chọn theo `lam_sach.casualties.cot_phan_tich` | 652.821 | 12 | Bỏ `bus_or_coach_passenger` vì so sánh vị trí ngồi chỉ xét ô tô con và taxi. |
+
+- **Khóa chính** là cặp `(collision_index, casualty_reference)`. Số thứ tự nạn nhân chỉ có ý nghĩa trong từng vụ.
+- **Ghép với Collisions** bằng `collision_index` để lấy bối cảnh của vụ tai nạn.
+- **Ghép với Vehicles** bằng `(collision_index, vehicle_reference)` để lấy thông tin phương tiện. Nhiều nạn nhân có thể cùng liên quan đến một xe nên cặp này có thể lặp.
+
+### Từ điển các thuộc tính
+
+Kiểu dữ liệu dưới đây là kiểu pandas sau khi chạy `BoLamSachCasualty.lam_sach()`. Kiểu `Int64` hỗ trợ giá trị thiếu `pd.NA`. Một số cột vẫn bắt buộc có giá trị theo quy tắc kiểm tra bên dưới.
+
+| Thuộc tính | Kiểu | Ý nghĩa và mã phân loại |
+|---|---|---|
+| `collision_index` | `string` | Mã vụ tai nạn. Bốn ký tự đầu biểu thị năm. |
+| `vehicle_reference` | `Int64` | Số thứ tự phương tiện liên quan đến nạn nhân trong vụ, nguyên dương. |
+| `casualty_reference` | `Int64` | Số thứ tự nạn nhân trong vụ, nguyên dương. |
+| `casualty_severity` | `Int64` | 1 tử vong (Fatal), 2 bị thương nặng (Serious), 3 bị thương nhẹ (Slight). Nhóm KSI gồm mã 1 và 2. |
+| `age_of_casualty` | `Int64` | Tuổi tính theo năm tại thời điểm xảy ra vụ tai nạn, từ 0 đến 120 khi có dữ liệu. |
+| `age_band_of_casualty` | `Int64` | Mã nhóm tuổi từ 1 đến 11, dùng để đối chiếu với tuổi và phân tầng khi so sánh. |
+| `car_passenger` | `Int64` | 0 không thuộc diện hành khách, 1 ghế trước, 2 ghế sau, 3 người ngồi sau trên xe hai bánh, 9 không rõ. So sánh ghế trước và sau chỉ dùng 1 và 2. |
+| `casualty_type` | `Int64` | Loại người tham gia giao thông theo phương tiện của nạn nhân. Người đi bộ mang mã 0. Xem bảng mã bên dưới. |
+| `casualty_class` | `Int64` | Vai trò của nạn nhân. 1 người điều khiển, 2 hành khách, 3 người đi bộ. |
+| `sex_of_casualty` | `Int64` | 1 nam, 2 nữ, 3 không rõ theo STATS20 2024, 9 không rõ trong dữ liệu lịch sử. |
+| `collision_year` | `Int64` | Năm xảy ra vụ tai nạn, dùng để kiểm tra mã vụ và so sánh theo năm. |
+| `casualty_injury_based` | `Int64` | Cách ghi nhận mức độ thương tích. 0 ghi trực tiếp mức độ, 1 suy ra từ mã thương tích. |
+| `bus_or_coach_passenger` | `Int64` | Chỉ nạp và làm sạch. 0 không phải hành khách xe buýt/xe khách, 1 đang lên, 2 đang xuống, 3 đang đứng, 4 đang ngồi, 9 không rõ. |
+
+### Mã nhóm tuổi và loại người tham gia giao thông
+
+Các khoảng tuổi trong `lam_sach.casualties.nhom_tuoi` bao gồm cả hai đầu mút.
+
+| Mã | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Tuổi | 0–5 | 6–10 | 11–15 | 16–20 | 21–25 | 26–35 | 36–45 | 46–55 | 56–65 | 66–75 | 76–120 |
+
+Các mã `casualty_type` xuất hiện trong notebook 01 được diễn giải dưới đây. Ví dụ, một hành khách trên ô tô con có `casualty_class = 2` và `casualty_type = 9`.
+
+| Mã | Ý nghĩa |
+|---|---|
+| 0, 1 | 0 người đi bộ, 1 người đi xe đạp |
+| 2–5 | Xe máy theo dung tích xi-lanh (cm³). 2 đến 50, 3 trên 50 đến 125, 4 trên 125 đến 500, 5 trên 500 |
+| 8, 9 | 8 taxi hoặc xe thuê có lái, 9 ô tô con |
+| 10, 11 | 10 xe buýt nhỏ có 8–16 chỗ hành khách, 11 xe buýt hoặc xe khách có ít nhất 17 chỗ hành khách |
+| 16–18 | 16 người cưỡi ngựa, 17 xe nông nghiệp, 18 tàu điện hoặc đường sắt nhẹ |
+| 19–21 | Xe chở hàng theo khối lượng toàn bộ tối đa. 19 đến 3,5 tấn, 20 trên 3,5 và dưới 7,5 tấn, 21 từ 7,5 tấn |
+| 22, 23, 33 | 22 xe hỗ trợ người hạn chế vận động, 23 xe máy điện, 33 phương tiện cá nhân có động cơ như xe scooter điện |
+| 90, 97, 98, 99 | 90 phương tiện khác, 97 xe máy chưa rõ dung tích, 98 xe chở hàng chưa rõ khối lượng, 99 chưa rõ loại |
+| -1 | Thiếu hoặc ngoài miền theo nguồn. Chương trình giữ nguyên mã này ở `casualty_type`. |
+
+### Quy tắc làm sạch và lý do lựa chọn
+
+1. **Kiểm tra cấu trúc và bản ghi trùng.** Kiểm tra 9 cột bắt buộc trước khi làm sạch và đủ 12 cột khi chọn thuộc tính. Chỉ bỏ bản sao trùng toàn bộ dòng đầu vào. Hai người cùng tuổi, cùng xe và cùng mức thương tích vẫn có thể là hai nạn nhân khác nhau.
+2. **Kiểm tra khóa.** Bỏ khoảng trắng ở hai đầu mã vụ và giữ kiểu chuỗi để bảo toàn định danh. Hai số tham chiếu phải là số nguyên dương và đầy đủ. Khóa chính thiếu hoặc còn trùng sau khi loại bản sao gây `DuLieuError`, tránh đếm lặp khi ghép.
+3. **Xử lý thiếu theo cột.** Nhận diện `-1`, `"-1.0"`, chuỗi rỗng, `NONE`, `NA`, `NAN`, `NULL` sau khi bỏ khoảng trắng và chuẩn hóa chữ hoa. Với tuổi, nhóm tuổi, giới tính và vị trí hành khách, thay bằng `pd.NA` và giữ dòng để dùng cho các phân tích khác. Với khóa và năm, báo lỗi nếu thiếu. Không điền 0 vì tuổi 0 và vị trí 0 đều có nghĩa riêng.
+4. **Đối chiếu tuổi.** Tuổi và nhóm tuổi phải cùng thiếu hoặc cùng có dữ liệu. Khi có dữ liệu, tuổi phải nằm trong khoảng ứng với mã nhóm. Ví dụ, 25 tuổi thuộc nhóm 5, còn 26 tuổi thuộc nhóm 6. Báo lỗi khi lệch để tránh phân loại sai.
+5. **Kiểm tra mã.** Từ chối số không nguyên. Kiểm tra các mã có dữ liệu của giới tính, vị trí hành khách, vai trò và cách ghi nhận thương tích theo `mien_danh_muc`. Giữ các mã không rõ hợp lệ. Với `casualty_type` và `bus_or_coach_passenger`, chương trình chỉ chuyển sang số nguyên, không tự đổi `-1` thành `pd.NA` hay kiểm tra toàn bộ bảng mã.
+6. **Kiểm tra thương tích và năm.** Chuyển nhãn Fatal, Serious, Slight về mã tương ứng, không phân biệt hoa thường. Báo lỗi nếu thiếu hoặc ngoài ba mức để xác định đúng KSI. Năm phải khớp bốn ký tự đầu của mã vụ để tránh gán sai năm phân tích.
+
+### Kết quả đối chiếu với notebook
+
+Notebook 02 ghi nhận **0 dòng trùng hoàn toàn, 0 dòng sai năm và 0 dòng có tuổi lệch nhóm**. Số ô thiếu sau khi đổi mã `-1` như sau.
+
+| Thuộc tính | Số ô thiếu |
+|---|---:|
+| `age_of_casualty` | 14.106 |
+| `age_band_of_casualty` | 14.106 |
+| `sex_of_casualty` | 6.304 |
+| `car_passenger` | 2.926 |
+
+Tuổi và nhóm tuổi cùng thiếu trên 14.106 dòng. Mỗi dòng này chỉ tương ứng với một nạn nhân. Notebook 01 còn ghi nhận 61 dòng có `casualty_type = -1`, được giữ riêng theo quy tắc ở trên.
+
+### Tài liệu đối chiếu
+
+- [Cấu hình nạp, làm sạch và phân tích](../cau_hinh.yaml), [bộ làm sạch Casualties](../src/tai_nan_giao_thong/lam_sach_casualties.py) và [hàm kiểm tra dùng chung](../src/tai_nan_giao_thong/tien_ich.py).
+- [Notebook 01 – Khám phá Casualties](../notebooks/01_explore_casualties.ipynb) và [Notebook 02 – Làm sạch Casualties](../notebooks/02_clean_casualties.ipynb).
+- [DfT – Dữ liệu mở và bảng mã](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data#guidance-and-documentation) và [STATS20 2024 – mục 2.5, 3.6, 3.7, 3.15 và 3.16](https://assets.publishing.service.gov.uk/media/6925a35433d088f6d5da2cf0/STATS20_2024_specification.pdf).
