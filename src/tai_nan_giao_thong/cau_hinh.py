@@ -47,6 +47,34 @@ class CauHinh:
         self._du_lieu = du_lieu
         self._kiem_tra()
 
+    def __repr__(self) -> str:
+        """Nhan dien tep cau hinh trong nhat ky ma khong lo thu muc.
+
+        Tham so:
+            Khong co tham so bo sung.
+
+        Tra ve:
+            Ten lop va ten tep YAML, khong kem noi dung cau hinh.
+
+        Ngoai le:
+            Khong chu dong phat sinh ngoai le.
+        """
+        return f"CauHinh(tep={self._tep.name!r})"
+
+    def __getitem__(self, khoa: str) -> Any:
+        """Truy xuat cau hinh bang dau ngoac vuong nhu khi goi lay().
+
+        Tham so:
+            khoa: Khoa don hoac cac khoa long nhau cach boi dau cham.
+
+        Tra ve:
+            Ban sao cua gia tri tuong ung.
+
+        Ngoai le:
+            DuLieuError: Khi khong tim thay khoa.
+        """
+        return self.lay(khoa)
+
     def lay(self, khoa: str) -> Any:
         """Lay gia tri cau hinh theo khoa, ho tro khoa long nhau.
 
@@ -71,6 +99,35 @@ class CauHinh:
 
         return deepcopy(gia_tri)
 
+    @staticmethod
+    def _duong_dan_tuong_doi(ten: str, gia_tri: object) -> Path:
+        """Kiem tra duong dan trong YAML truoc khi ghep voi thu muc goc.
+
+        Tham so:
+            ten: Ten khoa trong muc duong_dan.
+            gia_tri: Gia tri doc tu YAML.
+
+        Tra ve:
+            Duong dan tuong doi dang Path.
+
+        Ngoai le:
+            DuLieuError: Khi gia tri khong phai chuoi, rong,
+                la duong dan tuyet doi hoac co ten o dia.
+        """
+        if not isinstance(gia_tri, str) or not gia_tri.strip():
+            raise DuLieuError(
+                f"Duong dan khong hop le: {ten}"
+            )
+
+        path = Path(gia_tri)
+
+        if path.is_absolute() or PureWindowsPath(gia_tri).drive:
+            raise DuLieuError(
+                f"Duong dan phai tuong doi: {ten}"
+            )
+
+        return path
+
     def duong_dan(self, ten: str) -> Path:
         """Chuyen duong dan cau hinh thanh doi tuong Path.
 
@@ -84,19 +141,7 @@ class CauHinh:
             DuLieuError: Khi duong dan khong hop le.
         """
         gia_tri = self.lay(f"duong_dan.{ten}")
-
-        if not isinstance(gia_tri, str) or not gia_tri.strip():
-            raise DuLieuError(
-                f"Duong dan khong hop le: {ten}"
-            )
-
-        path = Path(gia_tri)
-
-        if path.is_absolute() or PureWindowsPath(gia_tri).drive:
-            raise DuLieuError(
-                f"Duong dan phai tuong doi: {ten}"
-            )
-
+        path = self._duong_dan_tuong_doi(ten, gia_tri)
         ket_qua = (self._thu_muc_goc / path).resolve()
 
         if not ket_qua.is_relative_to(self._thu_muc_goc):

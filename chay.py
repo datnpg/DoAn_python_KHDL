@@ -602,9 +602,9 @@ def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
             raise DuLieuError(f"Thieu hoac rong tep ket qua: {tep}")
     tom_tat.update({
         "trang_thai": "Thanh cong",
-        "nhom": cau_hinh.lay("do_an.nhom"),
-        "thanh_vien": cau_hinh.lay("do_an.thanh_vien"),
-        "cau_hoi": cau_hinh.lay("do_an.cau_hoi"),
+        "nhom": cau_hinh["do_an.nhom"],
+        "thanh_vien": cau_hinh["do_an.thanh_vien"],
+        "cau_hoi": cau_hinh["do_an.cau_hoi"],
         "nguon_du_lieu": [
             {"ten": ten, "loai": "csv", "duong_dan": duong_dan_tuong_doi(cau_hinh.duong_dan(ten))}
             for ten in CAC_BANG
@@ -635,7 +635,7 @@ def main(argv: list[str] | None = None) -> int:
         logging.basicConfig(filename=tep_log, filemode="a", encoding="utf-8",
                             level=cau_hinh.lay("nhat_ky.muc"),
                             format="%(asctime)s | %(levelname)s | %(message)s", force=True)
-        logging.info("Bat dau: giai_doan=%s, cau_hinh=%s", args.giai_doan, args.cau_hinh)
+        logging.info("Bat dau: giai_doan=%s, cau_hinh=%r", args.giai_doan, cau_hinh)
         cac_giai_doan = GIAI_DOAN if args.giai_doan == "tat-ca" else (args.giai_doan,)
         cac_bang = df_hop_nhat = None
         for giai_doan in cac_giai_doan:
