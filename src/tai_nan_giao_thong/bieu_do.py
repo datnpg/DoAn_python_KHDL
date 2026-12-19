@@ -210,15 +210,16 @@ def xuat_bieu_do(
     # 2. Vi tri ngoi
     nhom = "vi_tri_ngoi"
 
+    ghe = cau_hinh.lay("phan_tich.vi_tri_ngoi.ma_vi_tri")
     ty_le = ket_qua_vi_tri["tong_the"]["ty_le_ksi"]
     ss = ket_qua_vi_tri["so_sanh"]
 
     bang = pd.DataFrame({
-        "Ghế trước": [
-            ty_le.loc["Ngồi trước"], *ss["ty_le_truoc"]
+        ghe[1]: [
+            ty_le.loc[ghe[1]], *ss["ty_le_truoc"]
         ],
-        "Ghế sau": [
-            ty_le.loc["Ngồi sau"], *ss["ty_le_sau"]
+        ghe[2]: [
+            ty_le.loc[ghe[2]], *ss["ty_le_sau"]
         ],
     }, index=[
         "Toàn mẫu hợp lệ",
@@ -308,8 +309,8 @@ def xuat_bieu_do(
         title="Tỷ lệ KSI chuẩn hóa và khoảng tin cậy Bootstrap 95%",
         xlabel="Nhóm tuổi nạn nhân",
         ylabel="Tỷ lệ KSI (%)",
-        ylim=(0, 100),
     )
+    ax.margins(y=0.15)
     ax.grid(axis="y", alpha=0.25)
     ax.legend()
     luu(fig, nhom, "tuoi_nan_nhan_04_khoang_tin_cay_bootstrap")

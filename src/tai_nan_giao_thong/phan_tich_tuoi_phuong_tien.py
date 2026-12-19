@@ -13,6 +13,13 @@ COT_CAN_THIET = ["collision_index", "casualty_reference", "age_of_vehicle",
                 "casualty_severity", *COT_BOI_CANH]
 
 
+def _cot_doc(c: CauHinh) -> list[str]:
+    """Giữ cột chọn mẫu và các biến phân tầng đang dùng."""
+    boi_canh = c.lay("phan_tich.tuoi_phuong_tien.cot_boi_canh")
+    bat_buoc = ["collision_index", "casualty_reference", "age_of_vehicle", "casualty_severity", "vehicle_type", "casualty_class", "collision_year"]
+    return list(dict.fromkeys([*bat_buoc, *boi_canh]))
+
+
 def _chuan_bi_mau(df: pd.DataFrame, c: CauHinh) -> tuple[pd.DataFrame, ...]:
     """Dung chung quy tac loc mau cho uoc luong diem va Bootstrap."""
     nam_dau = c.lay("phan_tich.nam_bat_dau")
@@ -21,12 +28,14 @@ def _chuan_bi_mau(df: pd.DataFrame, c: CauHinh) -> tuple[pd.DataFrame, ...]:
     ma_thuong_tich = c.lay("lam_sach.casualties.ma_thuong_tich")
     nhom_tuoi = c.lay("phan_tich.tuoi_phuong_tien.nhan_nhom")
     moc_tuoi = c.lay("phan_tich.tuoi_phuong_tien.moc_chia_tuoi")
-    kiem_tra_bang(df, COT_CAN_THIET)
-    if df[COT_CAN_THIET[:2]].isna().any().any() or df.duplicated(COT_CAN_THIET[:2]).any():
+    boi_canh = c.lay("phan_tich.tuoi_phuong_tien.cot_boi_canh")
+    cot_doc = _cot_doc(c)
+    kiem_tra_bang(df, cot_doc)
+    if df[cot_doc[:2]].isna().any().any() or df.duplicated(cot_doc[:2]).any():
         raise DuLieuError("Khoa nan nhan thieu hoac trung lap")
 
-    mau = df[COT_CAN_THIET].copy()
-    for cot in COT_CAN_THIET[2:]:
+    mau = df[cot_doc].copy()
+    for cot in cot_doc[2:]:
         mau[cot] = pd.to_numeric(mau[cot], errors="coerce")
     # Chi phan tich lai xe va hanh khach o to/taxi; khong gan tuoi xe cho nguoi di bo.
     mau = mau.loc[mau["vehicle_type"].isin(c.lay("phan_tich.ma_xe_o_to_taxi"))
@@ -58,11 +67,14 @@ def _chuan_bi_mau(df: pd.DataFrame, c: CauHinh) -> tuple[pd.DataFrame, ...]:
         so_nan_nhan="size", so_ksi="sum")
     tong_the["ty_le_ksi"] = 100 * tong_the.so_ksi / tong_the.so_nan_nhan.replace(0, float("nan"))
 
-    du_boi_canh = du_tuoi.loc[
-        du_tuoi.age_band_of_casualty.isin(c.lay("lam_sach.casualties.nhom_tuoi"))
-        & du_tuoi.speed_limit.gt(c.lay("phan_tich.toc_do_lon_hon"))
-        & du_tuoi.speed_limit.lt(float("inf"))
-        & du_tuoi.collision_year.isin(range(nam_dau, nam_cuoi + 1))].copy()
+    # Năm vẫn giới hạn kỳ nghiên cứu khi không phân tầng theo năm.
+    giu = du_tuoi["collision_year"].isin(range(nam_dau, nam_cuoi + 1))
+    if "age_band_of_casualty" in boi_canh:
+        giu &= du_tuoi["age_band_of_casualty"].isin(c.lay("lam_sach.casualties.nhom_tuoi"))
+    if "speed_limit" in boi_canh:
+        toc_do = du_tuoi["speed_limit"]
+        giu &= toc_do.gt(c.lay("phan_tich.toc_do_lon_hon")) & toc_do.lt(float("inf"))
+    du_boi_canh = du_tuoi.loc[giu].copy()
     return mau, du_tuoi, du_boi_canh, chat_luong, tong_the
 
 
@@ -87,8 +99,9 @@ def phan_tich_tuoi_phuong_tien(
     if type(so_mau_toi_thieu) is not int or so_mau_toi_thieu < 1:
         raise DuLieuError("so_mau_toi_thieu phai la so nguyen duong")
     nhom_tuoi = c.lay("phan_tich.tuoi_phuong_tien.nhan_nhom")
+    boi_canh = c.lay("phan_tich.tuoi_phuong_tien.cot_boi_canh")
     mau, du_tuoi, du_boi_canh, chat_luong, tong_the = _chuan_bi_mau(df, c)
-    tang = du_boi_canh.groupby([*COT_BOI_CANH, "nhom_tuoi"], observed=True)["is_ksi"].agg(
+    tang = du_boi_canh.groupby([*boi_canh, "nhom_tuoi"], observed=True)["is_ksi"].agg(
         so_nan_nhan="size", so_ksi="sum").unstack("nhom_tuoi", fill_value=0)
     tang = tang.reindex(columns=pd.MultiIndex.from_product(
         [["so_nan_nhan", "so_ksi"], nhom_tuoi], names=[None, "nhom_tuoi"]), fill_value=0)
@@ -153,10 +166,13 @@ def bootstrap_tuoi_phuong_tien(
 
     nhom = c.lay("phan_tich.tuoi_phuong_tien.nhan_nhom")
     _, _, mau, _, _ = _chuan_bi_mau(df, c)
+    boi_canh = c.lay("phan_tich.tuoi_phuong_tien.cot_boi_canh")
     tang = ket_qua["phan_tang"]
+    if list(tang.columns[:len(boi_canh)]) != boi_canh or set(tang.columns) & set(COT_BOI_CANH) != set(boi_canh):
+        raise DuLieuError("Cau hinh phan tang khong khop ket qua")
     mau = mau.merge(
-        tang[COT_BOI_CANH].assign(ma_tang=np.arange(len(tang))),
-        on=COT_BOI_CANH, how="inner", validate="many_to_one",
+        tang[boi_canh].assign(ma_tang=np.arange(len(tang))),
+        on=boi_canh, how="inner", validate="many_to_one",
     )
     if len(mau) != ket_qua["so_nan_nhan_mau_chung"] or mau.empty:
         raise DuLieuError("Mau Bootstrap khong khop mau chung")

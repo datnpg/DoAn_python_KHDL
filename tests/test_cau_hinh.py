@@ -417,3 +417,16 @@ def test_cau_hinh_tuoi_tuong_thich_cu(
     c = CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))
 
     assert "tuoi_nan_nhan" not in c.lay("phan_tich")
+
+
+@pytest.mark.parametrize("khoa,gia_tri", [
+    ("cot_boi_canh", []), ("cot_boi_canh", ["speed_limit"] * 2),
+    ("cot_boi_canh", ["khong_ton_tai"]), ("cot_boi_canh", "vehicle_type"),
+    ("ma_vi_tri", {1: "A", 2: "A"}), ("ma_vi_tri", {1: "A", 3: "B"}),
+    ("ma_vi_tri", {1: "", 2: "B"}),
+])
+def test_kiem_tra_phan_tang_yaml(tmp_path, du_lieu_mau, khoa, gia_tri):
+    """Từ chối các cột hoặc nhãn không hợp lệ."""
+    du_lieu_mau["phan_tich"]["vi_tri_ngoi"][khoa] = gia_tri
+    with pytest.raises(DuLieuError, match=khoa):
+        CauHinh(ghi_cau_hinh(tmp_path, du_lieu_mau))

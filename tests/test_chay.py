@@ -216,3 +216,20 @@ def test_cau_hinh_khong_ton_tai(du_an):
     assert kq.returncode != 0
     assert "khong_co.yaml" in kq.stderr
     assert "Traceback" not in kq.stderr
+
+
+def test_doi_seed_khi_ve_lai(du_an):
+    """Không ghi seed mới cho các ước lượng Bootstrap cũ."""
+    p = du_an / "mau.yaml"
+    cfg = yaml.safe_load(p.read_text(encoding="utf-8"))
+    cfg["phan_tich"]["vi_tri_ngoi"]["ma_vi_tri"] = {1: "Trước", 2: "Sau"}
+    p.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    thanh_cong(chay(du_an, "--cau-hinh", "mau.yaml"), *GIAI_DOAN)
+    bang = du_an / "ket_qua/bang/tuoi_nan_nhan/tuoi_nan_nhan_bao_cao_mau.csv"
+    ty_le = pd.read_csv(bang, sep=";")["ty_le_tren_mau_du_dieu_kien_pct"]
+    assert pd.isna(ty_le.iloc[0]) and ty_le.iloc[1] == 100
+    cfg["seed"] += 1
+    p.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    loi = chay(du_an, "--giai-doan", "bieu-do", "--cau-hinh", "mau.yaml")
+    assert loi.returncode != 0 and "Cau hinh da thay doi" in loi.stderr
+    assert not (du_an / "ket_qua/tom_tat.json").exists()

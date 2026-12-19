@@ -214,6 +214,10 @@ python chay.py --giai-doan bieu-do
 
 Dùng `python chay.py --help` để xem tùy chọn. Lệnh `python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml` tương đương `python chay.py`. Nếu dùng YAML khác, truyền cùng tệp qua `--cau-hinh` cho từng bước.
 
+**Khi đổi cấu hình.** Mỗi bước lưu mã nhận diện nội dung YAML. Nếu cấu hình đã thay đổi hoặc tệp trung gian được tạo từ bản cũ, hãy chạy lại toàn bộ bằng `python chay.py` (thêm `--cau-hinh` nếu dùng tệp riêng). Cách này tránh ghi seed mới cho kết quả Bootstrap cũ.
+
+**Tùy chỉnh phân tầng.** Với tuổi xe và vị trí ngồi, có thể chọn hoặc sắp xếp lại các biến trong danh sách `cot_boi_canh` mặc định của từng hướng. Cần giữ ít nhất một biến và không lặp tên. Nếu bỏ tốc độ hoặc nhóm tuổi nạn nhân, giá trị thiếu của biến đã bỏ sẽ không khiến nạn nhân bị loại khỏi mẫu chung. Điều kiện về năm nghiên cứu và đối tượng khảo sát vẫn áp dụng. Với `ma_vi_tri`, giữ mã 1 cho ghế trước và 2 cho ghế sau, chỉ đổi nhãn. Khi thay đổi cấu hình, hãy đối chiếu lại nhận xét viết sẵn trong notebook vì các số liệu minh họa dùng cấu hình mặc định.
+
 ### Bước 7. Chạy kiểm thử bằng pytest
 
 Quay lại cửa sổ có `(.venv)`. Lệnh sau chạy các bài kiểm tra tự động trong thư mục `tests`.
@@ -353,6 +357,10 @@ Tỷ lệ thô tính trực tiếp từ số ca KSI và số nạn nhân của t
 | Xe 11+ / 0–5 năm | 16,47% / 13,43% | 16,63% / 13,71% | 16,39% / 13,92% | +2,92 | **+2,47** |
 | Ghế sau / ghế trước | 15,79% / 16,42% | 17,09% / 16,34% | 19,09% / 15,56% | +0,75 | **+3,53** |
 
+### Trọng số khi lấy mẫu Bootstrap
+
+Cả ba hướng đều lấy mẫu lại theo vụ tai nạn và giữ tập tầng đã chọn. Phân tích tuổi xe và vị trí ngồi giữ trọng số gốc để so sánh với cùng một cơ cấu bối cảnh. Phân tích tuổi nạn nhân tính lại trọng số theo số người trong từng mẫu lặp, nên khoảng tin cậy còn phản ánh biến động về cơ cấu tầng. Hai hướng đầu dùng `seed` chung, hướng tuổi nạn nhân dùng `phan_tich.tuoi_nan_nhan.random_state`.
+
 ### Khoảng tin cậy tuổi phương tiện
 
 Cluster Bootstrap theo mã vụ tai nạn, giữ cố định các tầng đủ mẫu và trọng số chuẩn hóa ban đầu. Với cấu hình mặc định, 1.000/1.000 lần hợp lệ trên 219.538 vụ. Khoảng tin cậy (phân vị 2,5% và 97,5%) của chênh lệch chuẩn hóa so với xe 0–5 tuổi:
@@ -403,7 +411,7 @@ Mỗi tệp bắt đầu bằng tên thư mục của nó. Ví dụ, trong `vi_t
 | Phần đuôi tên tệp | Nội dung |
 |---|---|
 | `_bang_11_nhom.csv`, `_bang_5_nhom.csv` | Thống kê theo 11 nhóm tuổi ban đầu và 5 nhóm sau khi gộp |
-| `_bao_cao_mau.csv` | Số nạn nhân được giữ và loại qua từng bước chọn mẫu |
+| `_bao_cao_mau.csv` | Số nạn nhân được giữ và loại qua từng bước chọn mẫu. Mẫu đủ điều kiện là mốc 100%, nên dòng trước khi xét điều kiện để trống tỷ lệ |
 | `_bang_ket_qua_chinh.csv` | So sánh tỷ lệ KSI giữa các nhóm tuổi |
 | `_bang_trong_so_chinh.csv` | Mức đóng góp của từng bối cảnh vào kết quả chuẩn hóa |
 | `_bang_n.csv`, `_bang_ksi.csv` | Tổng số nạn nhân và số nạn nhân KSI theo bối cảnh và nhóm tuổi |
