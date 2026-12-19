@@ -11,6 +11,7 @@ import pandas as pd
 from .cau_hinh import CauHinh
 from .lop_co_so import DuLieuError
 from .phan_tich import BoPhanTich
+from .phan_tich_tuoi_phuong_tien import bootstrap_tuoi_phuong_tien
 from .phan_tich_do_tuoi_nan_nhan import PhanTichDoTuoi
 from .tien_ich import kiem_tra_bang
 
@@ -124,6 +125,33 @@ def luu_bieu_do(fig: Figure, duong_dan: str | Path, *, dpi: int = 180) -> Path:
     return path
 
 
+def ve_bootstrap_tuoi_phuong_tien(bang: pd.DataFrame) -> tuple[Figure, Axes]:
+    """Ve uoc luong diem va khoang tin cay percentile 95% theo nhom tuoi xe."""
+    import matplotlib.pyplot as plt
+
+    cot = ["ty_le_ksi_chuan_hoa_pct", "ci_95_duoi_pct", "ci_95_tren_pct"]
+    kiem_tra_bang(bang, ["nhom_tuoi", *cot])
+    gia_tri = bang[cot].apply(_gia_tri_so)
+    if (not np.isfinite(gia_tri.to_numpy(dtype=float)).all()
+            or (gia_tri < 0).any().any() or (gia_tri > 100).any().any()
+            or (gia_tri[cot[1]] > gia_tri[cot[2]]).any()):
+        raise DuLieuError("Khoang tin cay Bootstrap tuoi xe khong hop le")
+    fig, ax = plt.subplots(figsize=(8, 4.8), layout="constrained")
+    x = np.arange(len(bang))
+    duoi, tren = gia_tri[cot[1]], gia_tri[cot[2]]
+    ax.vlines(x, duoi, tren, color="#157a72", linewidth=2, label="Khoảng tin cậy 95%")
+    ax.hlines(duoi, x - .07, x + .07, color="#157a72")
+    ax.hlines(tren, x - .07, x + .07, color="#157a72")
+    ax.scatter(x, gia_tri[cot[0]], color="#164e63", zorder=3, label="KSI chuẩn hóa")
+    ax.set_xticks(x, bang["nhom_tuoi"].astype(str))
+    ax.set(title="KSI chuẩn hóa theo tuổi xe và khoảng tin cậy 95%",
+           xlabel="Tuổi phương tiện (năm)", ylabel="Tỷ lệ KSI (%)",
+           ylim=(0, min(105, max(5, float(gia_tri.max().max()) * 1.3))))
+    ax.grid(axis="y", alpha=.25)
+    ax.legend()
+    return fig, ax
+
+
 def xuat_bieu_do(
     cau_hinh: CauHinh,
     ket_qua_tuoi_xe: dict,
@@ -132,7 +160,7 @@ def xuat_bieu_do(
     bootstrap_tuoi: pd.DataFrame,
     *, thu_muc_ra: str | Path | None = None,
 ) -> list[Path]:
-    """Xuat 8 bieu do PNG tu cac bang ket qua da tinh."""
+    """Xuat 9 bieu do PNG tu cac bang ket qua da tinh."""
     import matplotlib.pyplot as plt
 
     goc = cau_hinh.duong_dan("hinh") if thu_muc_ra is None else Path(thu_muc_ra)
@@ -175,6 +203,9 @@ def xuat_bieu_do(
         nhan_y="Tỷ lệ KSI (%)",
     )
     luu(fig, nhom, "tuoi_phuong_tien_03_ksi_theo_tinh_trang_tuoi")
+
+    fig, ax = ve_bootstrap_tuoi_phuong_tien(ket_qua_tuoi_xe["bootstrap"])
+    luu(fig, nhom, "tuoi_phuong_tien_04_khoang_tin_cay_bootstrap")
 
     # 2. Vi tri ngoi
     nhom = "vi_tri_ngoi"
@@ -322,6 +353,9 @@ class BoVeBieuDo:
             if goc.exists() and not goc.is_dir():
                 raise DuLieuError(f"Khong phai thu muc ra: {goc}")
             tuoi_xe, vi_tri, tuoi = BoPhanTich(self._cau_hinh).phan_tich_ba_huong(df)
+            tuoi_xe["bootstrap"] = bootstrap_tuoi_phuong_tien(
+                df, tuoi_xe, cau_hinh=self._cau_hinh
+            )
             bootstrap, _ = PhanTichDoTuoi(self._cau_hinh).bootstrap(tuoi)
             return xuat_bieu_do(
                 self._cau_hinh, tuoi_xe, vi_tri, tuoi, bootstrap, thu_muc_ra=goc

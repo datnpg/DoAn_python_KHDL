@@ -1,4 +1,5 @@
 """Phan tich ty le KSI theo tuoi phuong tien tren bang muc nan nhan."""
+import numpy as np
 import pandas as pd
 
 from .cau_hinh import CauHinh
@@ -12,24 +13,8 @@ COT_CAN_THIET = ["collision_index", "casualty_reference", "age_of_vehicle",
                 "casualty_severity", *COT_BOI_CANH]
 
 
-def phan_tich_tuoi_phuong_tien(
-    df: pd.DataFrame, so_mau_toi_thieu: int | None = None,
-    *, cau_hinh: CauHinh | None = None,
-) -> dict:
-    """So sanh KSI tho va chuan hoa truc tiep tren cung mau co boi canh.
-
-    Tham so:
-        df: Bang ghep muc nan nhan.
-        so_mau_toi_thieu: So nguoi toi thieu moi nhom trong tang, mac dinh theo YAML.
-        cau_hinh: Cau hinh phan tich.
-    Tra ve:
-        Cac bang tong the, so sanh, phan tang, chat luong va so dem mau.
-    Ngoai le:
-        DuLieuError: Khi du lieu, nguong mau hoac mau giu lai khong hop le.
-    """
-    c = CauHinh() if cau_hinh is None else cau_hinh
-    if so_mau_toi_thieu is None:
-        so_mau_toi_thieu = c.lay("phan_tich.so_mau_toi_thieu")
+def _chuan_bi_mau(df: pd.DataFrame, c: CauHinh) -> tuple[pd.DataFrame, ...]:
+    """Dung chung quy tac loc mau cho uoc luong diem va Bootstrap."""
     nam_dau = c.lay("phan_tich.nam_bat_dau")
     nam_cuoi = c.lay("phan_tich.nam_ket_thuc")
     ma_ksi = c.lay("phan_tich.ma_ksi")
@@ -37,8 +22,6 @@ def phan_tich_tuoi_phuong_tien(
     nhom_tuoi = c.lay("phan_tich.tuoi_phuong_tien.nhan_nhom")
     moc_tuoi = c.lay("phan_tich.tuoi_phuong_tien.moc_chia_tuoi")
     kiem_tra_bang(df, COT_CAN_THIET)
-    if type(so_mau_toi_thieu) is not int or so_mau_toi_thieu < 1:
-        raise DuLieuError("so_mau_toi_thieu phai la so nguyen duong")
     if df[COT_CAN_THIET[:2]].isna().any().any() or df.duplicated(COT_CAN_THIET[:2]).any():
         raise DuLieuError("Khoa nan nhan thieu hoac trung lap")
 
@@ -80,6 +63,31 @@ def phan_tich_tuoi_phuong_tien(
         & du_tuoi.speed_limit.gt(c.lay("phan_tich.toc_do_lon_hon"))
         & du_tuoi.speed_limit.lt(float("inf"))
         & du_tuoi.collision_year.isin(range(nam_dau, nam_cuoi + 1))].copy()
+    return mau, du_tuoi, du_boi_canh, chat_luong, tong_the
+
+
+def phan_tich_tuoi_phuong_tien(
+    df: pd.DataFrame, so_mau_toi_thieu: int | None = None,
+    *, cau_hinh: CauHinh | None = None,
+) -> dict:
+    """So sanh KSI tho va chuan hoa truc tiep tren cung mau co boi canh.
+
+    Tham so:
+        df: Bang ghep muc nan nhan.
+        so_mau_toi_thieu: So nguoi toi thieu moi nhom trong tang, mac dinh theo YAML.
+        cau_hinh: Cau hinh phan tich.
+    Tra ve:
+        Cac bang tong the, so sanh, phan tang, chat luong va so dem mau.
+    Ngoai le:
+        DuLieuError: Khi du lieu, nguong mau hoac mau giu lai khong hop le.
+    """
+    c = CauHinh() if cau_hinh is None else cau_hinh
+    if so_mau_toi_thieu is None:
+        so_mau_toi_thieu = c.lay("phan_tich.so_mau_toi_thieu")
+    if type(so_mau_toi_thieu) is not int or so_mau_toi_thieu < 1:
+        raise DuLieuError("so_mau_toi_thieu phai la so nguyen duong")
+    nhom_tuoi = c.lay("phan_tich.tuoi_phuong_tien.nhan_nhom")
+    mau, du_tuoi, du_boi_canh, chat_luong, tong_the = _chuan_bi_mau(df, c)
     tang = du_boi_canh.groupby([*COT_BOI_CANH, "nhom_tuoi"], observed=True)["is_ksi"].agg(
         so_nan_nhan="size", so_ksi="sum").unstack("nhom_tuoi", fill_value=0)
     tang = tang.reindex(columns=pd.MultiIndex.from_product(
@@ -114,3 +122,97 @@ def phan_tich_tuoi_phuong_tien(
             "so_nan_nhan_du_tuoi": len(du_tuoi),
             "so_nan_nhan_du_boi_canh": len(du_boi_canh),
             "so_nan_nhan_mau_chung": int(n.to_numpy().sum()), "so_tang_du_mau": len(tang)}
+
+def bootstrap_tuoi_phuong_tien(
+    df: pd.DataFrame, ket_qua: dict, so_lan: int | None = None,
+    random_state: int | None = None, *, cau_hinh: CauHinh | None = None,
+) -> pd.DataFrame:
+    """Tinh CI percentile 95% cua KSI chuan hoa va chenh lech theo tuoi xe.
+
+    Tham so:
+        df: Bang gop muc nan nhan da dung de tinh ket_qua.
+        ket_qua: Ket qua phan tich_tuoi_phuong_tien tren cung du lieu.
+        so_lan: So lan lay mau; mac dinh tu YAML.
+        random_state: Seed khong am; mac dinh tu YAML.
+        cau_hinh: Cau hinh phan tich.
+    Tra ve:
+        Ba dong theo nhom tuoi xe, gom uoc luong diem, can 95%, so vu,
+        so lan hop le va so lan thu. Chênh lech tinh theo diem phan tram.
+    Ngoai le:
+        DuLieuError: Khi mau, ket qua, tham so sai hoac it hon hai lan hop le.
+    """
+    c = CauHinh() if cau_hinh is None else cau_hinh
+    if so_lan is None:
+        so_lan = c.lay("phan_tich.tuoi_phuong_tien.so_lan_bootstrap")
+    if random_state is None:
+        random_state = c.lay("seed")
+    if type(so_lan) is not int or so_lan < 2:
+        raise DuLieuError("So lan Bootstrap phai la so nguyen tu 2 tro len")
+    if type(random_state) is not int or random_state < 0:
+        raise DuLieuError("Random state phai la so nguyen khong am")
+
+    nhom = c.lay("phan_tich.tuoi_phuong_tien.nhan_nhom")
+    _, _, mau, _, _ = _chuan_bi_mau(df, c)
+    tang = ket_qua["phan_tang"]
+    mau = mau.merge(
+        tang[COT_BOI_CANH].assign(ma_tang=np.arange(len(tang))),
+        on=COT_BOI_CANH, how="inner", validate="many_to_one",
+    )
+    if len(mau) != ket_qua["so_nan_nhan_mau_chung"] or mau.empty:
+        raise DuLieuError("Mau Bootstrap khong khop mau chung")
+    ma_nhom = pd.Categorical(mau["nhom_tuoi"], categories=nhom).codes
+    if (ma_nhom < 0).any():
+        raise DuLieuError("Nhom tuoi xe Bootstrap khong hop le")
+    vu, danh_sach_vu = pd.factorize(mau["collision_index"], sort=True)
+    so_vu = len(danh_sach_vu)
+    if so_vu < 2 or (vu < 0).any():
+        raise DuLieuError("Bootstrap can it nhat hai vu tai nan hop le")
+
+    k = len(nhom)
+    so_o = len(tang) * k
+    o = mau["ma_tang"].to_numpy(dtype=int) * k + ma_nhom
+    ksi = mau["is_ksi"].to_numpy(dtype=int)
+    n_goc = np.bincount(o, minlength=so_o).reshape(-1, k)
+    ksi_goc = np.bincount(o, weights=ksi, minlength=so_o).reshape(-1, k)
+    trong_so = tang["trong_so"].to_numpy(dtype=float)
+    n_ky_vong = tang[[f"n_nhom_{i}" for i in range(1, k + 1)]].to_numpy()
+    ksi_ky_vong = tang[[f"ksi_nhom_{i}" for i in range(1, k + 1)]].to_numpy()
+    if (not np.array_equal(n_goc, n_ky_vong)
+            or not np.array_equal(ksi_goc, ksi_ky_vong)
+            or (n_goc == 0).any()
+            or not np.allclose(trong_so, n_goc.sum(axis=1) / n_goc.sum())):
+        raise DuLieuError("So dem hoac trong so Bootstrap khong khop ket qua")
+    diem = 100 * trong_so @ (ksi_goc / n_goc)
+    ss = ket_qua["so_sanh"].set_index("nhom_tuoi").loc[nhom]
+    if not np.allclose(diem, ss["ty_le_chuan_hoa"]):
+        raise DuLieuError("Uoc luong Bootstrap khong khop ty le chuan hoa")
+
+    # Lay lai nguyen cum vu; co dinh tap tang va trong so mau chung ban dau.
+    rng = np.random.default_rng(random_state)
+    mau_lap = []
+    for _ in range(so_lan):
+        lap = np.bincount(rng.integers(so_vu, size=so_vu), minlength=so_vu)[vu]
+        n = np.bincount(o, weights=lap, minlength=so_o).reshape(-1, k)
+        if (n == 0).any():
+            continue
+        nang = np.bincount(o, weights=lap * ksi, minlength=so_o).reshape(-1, k)
+        mau_lap.append(100 * trong_so @ (nang / n))
+    if len(mau_lap) < 2:
+        raise DuLieuError("Khong du hai lan Bootstrap hop le")
+
+    ty_le = np.asarray(mau_lap)
+    delta = ty_le - ty_le[:, [0]]
+    duoi, tren = np.quantile(ty_le, [0.025, 0.975], axis=0)
+    delta_duoi, delta_tren = np.quantile(delta, [0.025, 0.975], axis=0)
+    return pd.DataFrame({
+        "nhom_tuoi": nhom,
+        "ty_le_ksi_chuan_hoa_pct": ss["ty_le_chuan_hoa"].to_numpy(),
+        "ci_95_duoi_pct": duoi,
+        "ci_95_tren_pct": tren,
+        "delta_chuan_hoa_pp": ss["chenh_lech_ty_le_chuan_hoa"].to_numpy(),
+        "ci_delta_95_duoi_pp": delta_duoi,
+        "ci_delta_95_tren_pp": delta_tren,
+        "so_vu": so_vu,
+        "so_lan_hop_le": len(mau_lap),
+        "so_lan_thu": so_lan,
+    })

@@ -217,6 +217,7 @@ phan_tich:
        speed_limit, collision_year]
 
   tuoi_phuong_tien:
+    so_lan_bootstrap: 1000
     moc_chia_tuoi: [-1, 5, 10, .inf]
     nhan_nhom: ["0–5", "6–10", "11+"]
 

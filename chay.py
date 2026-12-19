@@ -22,7 +22,9 @@ from src.tai_nan_giao_thong.lam_sach_collisions import chon_thuoc_tinh_collision
 from src.tai_nan_giao_thong.lam_sach_vehicles import chon_thuoc_tinh_vehicle
 from src.tai_nan_giao_thong.lam_sach_casualties import BoLamSachCasualty
 from src.tai_nan_giao_thong.ghep_bang import ghep_ba_bang, tao_bao_cao_chat_luong
-from src.tai_nan_giao_thong.phan_tich_tuoi_phuong_tien import phan_tich_tuoi_phuong_tien
+from src.tai_nan_giao_thong.phan_tich_tuoi_phuong_tien import (
+    phan_tich_tuoi_phuong_tien, bootstrap_tuoi_phuong_tien,
+)
 from src.tai_nan_giao_thong.phan_tich_vi_tri_ngoi import (
     phan_tich_vi_tri_ngoi, bootstrap_vi_tri_ngoi,
 )
@@ -40,6 +42,7 @@ CAC_HINH = (
     "tuoi_phuong_tien/tuoi_phuong_tien_01_ksi_tong_the.png",
     "tuoi_phuong_tien/tuoi_phuong_tien_02_ksi_tho_chuan_hoa.png",
     "tuoi_phuong_tien/tuoi_phuong_tien_03_ksi_theo_tinh_trang_tuoi.png",
+    "tuoi_phuong_tien/tuoi_phuong_tien_04_khoang_tin_cay_bootstrap.png",
     "vi_tri_ngoi/vi_tri_ngoi_ty_le_ksi.png",
     "tuoi_nan_nhan/tuoi_nan_nhan_01_ksi_theo_5_nhom_tuoi.png",
     "tuoi_nan_nhan/tuoi_nan_nhan_02_ksi_tho_va_chuan_hoa.png",
@@ -494,6 +497,15 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
     logging.info("Da xuat them 4 bang thong ke.")
     logging.info("Hoan thanh phan tich do nhay")
 
+    # Cluster Bootstrap tuoi phuong tien
+    logging.info("Dang thuc hien Bootstrap tuoi phuong tien...")
+    bootstrap_tuoi_xe = bootstrap_tuoi_phuong_tien(
+        df_hop_nhat, ket_qua_tuoi_xe, cau_hinh=cau_hinh
+    )
+    luu_bang(bootstrap_tuoi_xe, thu_muc_tuoi_xe / "tuoi_phuong_tien_bootstrap.csv",
+             ghi_de=True, **csv_cfg)
+    logging.info("\n%s", bootstrap_tuoi_xe)
+
     # 18. Cluster Bootstrap vi tri ngoi
     logging.info("Dang thuc hien Bootstrap vi tri ngoi...")
 
@@ -536,7 +548,7 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
     logging.info("So lan Bootstrap tuoi nan nhan hop le: %d", so_lan_hop_le)
 
     logging.info("Da hoan thanh Cluster Bootstrap.")
-    logging.info("Da xuat them 2 bang thong ke.")
+    logging.info("Da xuat them 3 bang thong ke.")
     logging.info("Hoan thanh Cluster Bootstrap")
 
 
@@ -561,6 +573,7 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
         "tuoi_nan_nhan": tao_ban_ghi(tuoi_ss.rename_axis("nhom_tuoi").reset_index()),
     }
     tom_tat["bootstrap"] = {
+        "tuoi_phuong_tien": tao_ban_ghi(bootstrap_tuoi_xe),
         "vi_tri_ngoi": tao_ban_ghi(bootstrap_vi_tri),
         "tuoi_nan_nhan": {
             "random_state": cau_hinh.lay("phan_tich.tuoi_nan_nhan.random_state"),
@@ -573,7 +586,7 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
 
 
 def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
-    """Chỉ đọc kết quả CSV đã có để vẽ 8 PNG, không phân tích lại."""
+    """Chỉ đọc kết quả CSV đã có để vẽ 9 PNG, không phân tích lại."""
     bat_dau = time.perf_counter()
     tom_tat = doc_json(tep_trang_thai(cau_hinh, "phan-tich"), "phan-tich")
 
@@ -585,7 +598,7 @@ def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
 )
 
     tuoi_xe = {ten: doc_bang("tuoi_phuong_tien", ten)
-               for ten in ("tong_the", "so_sanh", "chat_luong")}
+               for ten in ("tong_the", "so_sanh", "chat_luong", "bootstrap")}
     vi_tri = {
         "tong_the": doc_bang("vi_tri_ngoi", "tong_the", "vi_tri"),
         "so_sanh": doc_bang("vi_tri_ngoi", "so_sanh"),

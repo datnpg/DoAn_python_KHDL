@@ -200,7 +200,7 @@ def test_ve_bieu_do_hop_le(bang_gop, tmp_path) -> None:
     ban_sao = bang_gop.copy(deep=True)
     goc = tmp_path / "anh"
     ds = api.ve_bieu_do(bang_gop, str(goc))
-    assert len(ds) == len(set(ds)) == 8
+    assert len(ds) == len(set(ds)) == 9
     assert set(ds) == set(goc.rglob("*.png"))
     for tep in ds:
         assert isinstance(tep, Path)
