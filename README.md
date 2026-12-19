@@ -341,6 +341,8 @@ Bảng ghép có **652.821 nạn nhân**, trong đó **137.044 ca KSI**. Cả ba
 | Tuổi phương tiện | 328.338 | 30 | 493 | 308.743 | 46.229 |
 | Vị trí ngồi | 102.938 | 30 | 222 | 83.120 | 13.804 |
 
+**Phạm vi của kết quả chuẩn hóa.** Mẫu ban đầu của hai phân tích tuổi xe và vị trí ngồi gồm cả ô tô con và taxi. Ở ngưỡng 30 nạn nhân mỗi nhóm, cả 493 tầng tuổi xe và 222 tầng vị trí ngồi đều thuộc ô tô con (mã 9). Không có tầng taxi nào đạt ngưỡng, nên không thể suy rộng hai kết quả chuẩn hóa này cho taxi.
+
 **Toàn mẫu hợp lệ** gồm những nạn nhân đủ thông tin để xếp vào nhóm so sánh. Ví dụ, phân tích tuổi phương tiện bắt đầu với 354.843 người lái và hành khách. Trong số đó, 26.505 người thiếu thông tin hợp lệ về tuổi xe, còn 328.338 người có thể xếp nhóm. **Mẫu chung** chỉ gồm những nạn nhân thuộc các tầng có đủ thông tin bối cảnh và đạt ngưỡng ở mọi nhóm.
 
 Tỷ lệ thô tính trực tiếp từ số ca KSI và số nạn nhân của từng nhóm. Tỷ lệ chuẩn hóa là trung bình các tỷ lệ theo tầng, dùng chung trọng số bằng tỷ trọng nạn nhân của mỗi tầng trong mẫu chung. Trong bảng sau, mỗi cặp ghi theo thứ tự **nhóm A / nhóm B**. Chênh lệch bằng A trừ B, tính bằng **điểm phần trăm** trước khi làm tròn.
@@ -385,7 +387,7 @@ Mở `ket_qua/bang/`. Bạn có thể nhấp đúp tệp CSV để xem bằng Ex
 
 Mỗi tệp bắt đầu bằng tên thư mục của nó. Ví dụ, trong `vi_tri_ngoi`, phần đuôi `_tong_the.csv` ứng với `vi_tri_ngoi_tong_the.csv`.
 
-**Tuổi phương tiện (5 bảng) và vị trí ngồi (6 bảng)**
+**Tuổi phương tiện (6 bảng) và vị trí ngồi (6 bảng)**
 
 | Phần đuôi tên tệp | Nội dung |
 |---|---|
