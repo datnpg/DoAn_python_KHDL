@@ -140,3 +140,93 @@ def test_so_mau_toi_thieu_khong_hop_le(df_phan_tich, so_mau):
             df_phan_tich,
             so_mau_toi_thieu=so_mau
         )
+
+
+def test_bootstrap_theo_cum_va_tinh_tay():
+    """Hai vu co du ba nhom; tat ca nan nhan trong vu duoc lay cung nhau."""
+    import numpy as np
+    from src.tai_nan_giao_thong.phan_tich_tuoi_phuong_tien import (
+        bootstrap_tuoi_phuong_tien,
+    )
+
+    rows = []
+    for vu, severity in [("A", 1), ("B", 3)]:
+        for i, tuoi in enumerate([5, 10, 11]):
+            # Vu A co 3 KSI, vu B chi nhom xe cu co KSI.
+            rows.append(dict(collision_index=vu, casualty_reference=i + 1,
+                             age_of_vehicle=tuoi, casualty_severity=1 if i == 2 else severity,
+                             vehicle_type=9, age_band_of_casualty=6, speed_limit=30,
+                             collision_year=2023, casualty_class=1))
+    df = pd.DataFrame(rows)
+    goc = df.copy(deep=True)
+    kq = phan_tich_tuoi_phuong_tien(df, 1)
+    k = bootstrap_tuoi_phuong_tien(df, kq, 100, 42)
+    # Moi lan rut dung hai vu; tinh bang tay theo so lan rut vu A.
+    rng = np.random.default_rng(42)
+    ty_le_a = np.array([(rng.integers(2, size=2) == 0).mean() * 100
+                        for _ in range(100)])
+    mau_ky_vong = np.column_stack((ty_le_a, ty_le_a, np.full(100, 100.0)))
+    duoi, tren = np.quantile(mau_ky_vong, [.025, .975], axis=0)
+    np.testing.assert_allclose(k["ci_95_duoi_pct"], duoi)
+    np.testing.assert_allclose(k["ci_95_tren_pct"], tren)
+    np.testing.assert_allclose(k["ty_le_ksi_chuan_hoa_pct"], [50, 50, 100])
+    delta = mau_ky_vong - mau_ky_vong[:, [0]]
+    duoi, tren = np.quantile(delta, [.025, .975], axis=0)
+    np.testing.assert_allclose(k["ci_delta_95_duoi_pp"], duoi)
+    np.testing.assert_allclose(k["ci_delta_95_tren_pp"], tren)
+    assert k["so_vu"].eq(2).all()
+    assert k["so_lan_hop_le"].eq(100).all()
+    pd.testing.assert_frame_equal(k, bootstrap_tuoi_phuong_tien(df, kq, 100, 42))
+    pd.testing.assert_frame_equal(df, goc)
+
+
+def test_bootstrap_giu_mau_chung(df_phan_tich):
+    """Khong lay nhom thieu tuoi hoac tang khong du mau."""
+    from src.tai_nan_giao_thong.phan_tich_tuoi_phuong_tien import (
+        bootstrap_tuoi_phuong_tien,
+    )
+
+    bo_sung = df_phan_tich.iloc[[0, 1]].copy()
+    bo_sung["collision_index"] = ["X", "Y"]
+    bo_sung["age_of_vehicle"] = [-1, 5]
+    bo_sung["speed_limit"] = [30, 80]
+    df = pd.concat([df_phan_tich, bo_sung], ignore_index=True)
+    kq = phan_tich_tuoi_phuong_tien(df, 2)
+    bang = bootstrap_tuoi_phuong_tien(df, kq, 200, 42)
+    assert bang["so_vu"].eq(32).all()
+    assert bang["so_lan_hop_le"].between(2, 200).all()
+    assert bang["so_lan_hop_le"].lt(200).all()
+    assert bang["ty_le_ksi_chuan_hoa_pct"].tolist() == kq["so_sanh"]["ty_le_chuan_hoa"].tolist()
+
+
+@pytest.mark.parametrize("so_lan,seed", [(1, 42), (0, 42), (True, 42), (10, -1), (10, True)])
+def test_bootstrap_tham_so_sai(df_phan_tich, so_lan, seed):
+    from src.tai_nan_giao_thong.phan_tich_tuoi_phuong_tien import (
+        bootstrap_tuoi_phuong_tien,
+    )
+
+    kq = phan_tich_tuoi_phuong_tien(df_phan_tich, 2)
+    with pytest.raises(DuLieuError):
+        bootstrap_tuoi_phuong_tien(df_phan_tich, kq, so_lan, seed)
+
+
+def test_bootstrap_sai_ket_qua(df_phan_tich):
+    from src.tai_nan_giao_thong.phan_tich_tuoi_phuong_tien import (
+        bootstrap_tuoi_phuong_tien,
+    )
+
+    kq = phan_tich_tuoi_phuong_tien(df_phan_tich, 2)
+    kq["phan_tang"].loc[0, "ksi_nhom_1"] += 1
+    with pytest.raises(DuLieuError, match="khong khop"):
+        bootstrap_tuoi_phuong_tien(df_phan_tich, kq, 10, 42)
+
+
+def test_bootstrap_mot_vu(df_phan_tich):
+    from src.tai_nan_giao_thong.phan_tich_tuoi_phuong_tien import (
+        bootstrap_tuoi_phuong_tien,
+    )
+
+    df = df_phan_tich.assign(collision_index="A", casualty_reference=range(1, 33))
+    kq = phan_tich_tuoi_phuong_tien(df, 2)
+    with pytest.raises(DuLieuError, match="hai vu"):
+        bootstrap_tuoi_phuong_tien(df, kq, 10, 42)

@@ -230,6 +230,12 @@ def ket_qua_phan_tich_mau(df_truc_quan):
             "trang_thai_tuoi": ["Có tuổi", "Thiếu tuổi"], "ty_le_ksi": [12, 19],
         }),
     }
+    tuoi_xe["bootstrap"] = pd.DataFrame({
+        "nhom_tuoi": ["0–5", "6–10", "11+"],
+        "ty_le_ksi_chuan_hoa_pct": df_truc_quan["ty_le_chuan_hoa"],
+        "ci_95_duoi_pct": [8, 12, 16],
+        "ci_95_tren_pct": [14, 19, 25],
+    })
     vi_tri = {
         "tong_the": pd.DataFrame({"ty_le_ksi": [18, 16]}, index=["Ngồi trước", "Ngồi sau"]),
         "so_sanh": pd.DataFrame({
@@ -269,6 +275,7 @@ def test_xuat_bieu_do(ket_qua_phan_tich_mau, tmp_path, monkeypatch):
         "tuoi_phuong_tien/tuoi_phuong_tien_01_ksi_tong_the.png",
         "tuoi_phuong_tien/tuoi_phuong_tien_02_ksi_tho_chuan_hoa.png",
         "tuoi_phuong_tien/tuoi_phuong_tien_03_ksi_theo_tinh_trang_tuoi.png",
+        "tuoi_phuong_tien/tuoi_phuong_tien_04_khoang_tin_cay_bootstrap.png",
         "vi_tri_ngoi/vi_tri_ngoi_ty_le_ksi.png",
         "tuoi_nan_nhan/tuoi_nan_nhan_01_ksi_theo_5_nhom_tuoi.png",
         "tuoi_nan_nhan/tuoi_nan_nhan_02_ksi_tho_va_chuan_hoa.png",

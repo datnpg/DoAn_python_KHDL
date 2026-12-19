@@ -186,8 +186,8 @@ Sau khi thấy đủ bốn dòng `[xong]`, đối chiếu các tệp vừa tạo
 |---|---|
 | `data/processed/bang_gop.csv` | 652.821 dòng dữ liệu × 27 cột, mỗi dòng là một nạn nhân |
 | `ket_qua/bang/thong_ke_lam_sach.csv` | Tổng cột `gia_tri_thieu` là 413.211 ô. Cả ba bảng đều giữ nguyên số dòng |
-| `ket_qua/bang/` | 22 CSV: 1 bảng làm sạch và 21 bảng phân tích (5 tuổi xe, 6 vị trí ngồi, 10 tuổi nạn nhân). Báo cáo ghép bảng `bao_cao_chat_luong_ghep_bang.json` được tính riêng |
-| `ket_qua/hinh/` | 8 ảnh PNG: 3 về tuổi xe, 1 về vị trí ngồi và 4 về tuổi nạn nhân |
+| `ket_qua/bang/` | 23 CSV: 1 bảng làm sạch và 22 bảng phân tích (6 tuổi xe, 6 vị trí ngồi, 10 tuổi nạn nhân). Báo cáo ghép bảng `bao_cao_chat_luong_ghep_bang.json` được tính riêng |
+| `ket_qua/hinh/` | 9 ảnh PNG: 4 về tuổi xe, 1 về vị trí ngồi và 4 về tuổi nạn nhân |
 | `ket_qua/tom_tat.json` | Đúng 13 khóa bắt buộc, gồm thông tin nhóm, câu hỏi, nguồn dữ liệu, số dòng, thống kê làm sạch, kết quả chính, danh sách ảnh và bảng, seed, phiên bản Python và thời gian chạy |
 | `ket_qua/chi_tiet.json` | Bốn khóa `trang_thai`, `du_lieu`, `ket_qua_phan_tich` và `bootstrap`. Xem kích thước bảng ghép trong `du_lieu` |
 
@@ -210,7 +210,7 @@ python chay.py --giai-doan phan-tich
 python chay.py --giai-doan bieu-do
 ```
 
-`nap` lưu ba bảng đã đọc vào `data/interim/_chay/`. `lam-sach` làm sạch rồi ghép bảng. `phan-tich` tính các chỉ số, độ nhạy và Bootstrap. `bieu-do` đọc các CSV kết quả để vẽ 8 ảnh PNG, ghi bản tóm tắt rồi ghi trạng thái thành công trong bản chi tiết.
+`nap` lưu ba bảng đã đọc vào `data/interim/_chay/`. `lam-sach` làm sạch rồi ghép bảng. `phan-tich` tính các chỉ số, độ nhạy và Bootstrap. `bieu-do` đọc các CSV kết quả để vẽ 9 ảnh PNG, ghi bản tóm tắt rồi ghi trạng thái thành công trong bản chi tiết.
 
 Dùng `python chay.py --help` để xem tùy chọn. Lệnh `python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml` tương đương `python chay.py`. Nếu dùng YAML khác, truyền cùng tệp qua `--cau-hinh` cho từng bước.
 
@@ -351,6 +351,17 @@ Tỷ lệ thô tính trực tiếp từ số ca KSI và số nạn nhân của t
 | Xe 11+ / 0–5 năm | 16,47% / 13,43% | 16,63% / 13,71% | 16,39% / 13,92% | +2,92 | **+2,47** |
 | Ghế sau / ghế trước | 15,79% / 16,42% | 17,09% / 16,34% | 19,09% / 15,56% | +0,75 | **+3,53** |
 
+### Khoảng tin cậy tuổi phương tiện
+
+Cluster Bootstrap theo mã vụ tai nạn, giữ cố định các tầng đủ mẫu và trọng số chuẩn hóa ban đầu. Với cấu hình mặc định, 1.000/1.000 lần hợp lệ trên 219.538 vụ. Khoảng tin cậy (phân vị 2,5% và 97,5%) của chênh lệch chuẩn hóa so với xe 0–5 tuổi:
+
+| Nhóm so sánh | Chênh lệch (điểm phần trăm) | Khoảng tin cậy 95% |
+|---|---:|---:|
+| Xe 6–10 năm | +0,21 | [−0,17; +0,57] |
+| Xe 11+ năm | +2,47 | [+2,13; +2,78] |
+
+Số liệu đầy đủ trong `ket_qua/bang/tuoi_phuong_tien/tuoi_phuong_tien_bootstrap.csv` và `chi_tiet.json`. Các khoảng này phản ánh độ bất định có điều kiện trên mẫu chung đã chọn. Không suy ra tác động nhân quả.
+
 ### Thử đọc biểu đồ vị trí ngồi
 
 Mở `ket_qua/hinh/vi_tri_ngoi/vi_tri_ngoi_ty_le_ksi.png` sau khi chạy. Ba cặp cột lần lượt biểu diễn toàn mẫu hợp lệ, tỷ lệ thô trên mẫu chung và tỷ lệ chuẩn hóa trên mẫu chung. Cột càng cao thì tỷ lệ KSI càng lớn.
@@ -370,7 +381,7 @@ Mở `ket_qua/bang/`. Bạn có thể nhấp đúp tệp CSV để xem bằng Ex
 | Ba bảng có ghép khớp nhau không? | `bao_cao_chat_luong_ghep_bang.json` (mở bằng Notepad) |
 
 <details>
-<summary>Tra cứu đầy đủ 21 bảng phân tích trong ba thư mục con</summary>
+<summary>Tra cứu đầy đủ 22 bảng phân tích trong ba thư mục con</summary>
 
 Mỗi tệp bắt đầu bằng tên thư mục của nó. Ví dụ, trong `vi_tri_ngoi`, phần đuôi `_tong_the.csv` ứng với `vi_tri_ngoi_tong_the.csv`.
 
@@ -383,7 +394,7 @@ Mỗi tệp bắt đầu bằng tên thư mục của nó. Ví dụ, trong `vi_t
 | `_phan_tang.csv` | Kết quả chi tiết theo từng bối cảnh, còn gọi là từng tầng |
 | `_chat_luong.csv` | Thông tin về dữ liệu dùng được và các giới hạn của mẫu |
 | `_do_nhay.csv` | Kết quả thay đổi thế nào khi tăng hoặc giảm số người tối thiểu cần có để so sánh |
-| `_bootstrap.csv` | Chỉ có ở vị trí ngồi. Ước lượng độ bất định bằng cách lấy mẫu lại nhiều lần |
+| `_bootstrap.csv` | Có ở tuổi xe và vị trí ngồi. Ước lượng độ bất định bằng cách lấy mẫu lại theo vụ tai nạn |
 
 **Tuổi nạn nhân (10 bảng)**
 
@@ -399,7 +410,7 @@ Mỗi tệp bắt đầu bằng tên thư mục của nó. Ví dụ, trong `vi_t
 
 </details>
 
-### Tìm 8 biểu đồ
+### Tìm 9 biểu đồ
 
 Mở `ket_qua/hinh/`, chọn thư mục bên dưới rồi mở ảnh PNG. Các số 01–04 nằm trong tên ảnh.
 
@@ -408,6 +419,7 @@ Mở `ket_qua/hinh/`, chọn thư mục bên dưới rồi mở ảnh PNG. Các 
 | `tuoi_phuong_tien` | 01 | So sánh tỷ lệ KSI của ba nhóm tuổi xe |
 | `tuoi_phuong_tien` | 02 | Xem tỷ lệ từng nhóm thay đổi thế nào sau chuẩn hóa |
 | `tuoi_phuong_tien` | 03 | So sánh các trường hợp có và thiếu thông tin tuổi xe |
+| `tuoi_phuong_tien` | 04 | Tỷ lệ KSI chuẩn hóa và khoảng tin cậy 95% Cluster Bootstrap |
 | `vi_tri_ngoi` | `vi_tri_ngoi_ty_le_ksi.png` | Đọc ba cặp cột như ví dụ ở trên |
 | `tuoi_nan_nhan` | 01 | Tìm nhóm tuổi có tỷ lệ KSI cao nhất trong năm nhóm |
 | `tuoi_nan_nhan` | 02 | So sánh tỷ lệ thô và chuẩn hóa của từng nhóm tuổi |

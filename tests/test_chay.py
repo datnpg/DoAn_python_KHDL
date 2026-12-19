@@ -25,6 +25,7 @@ def du_an(tmp_path):
     cfg["phan_tich"]["so_mau_toi_thieu"] = 2
     cfg["phan_tich"]["nguong_do_nhay"] = [1, 2, 100]
     cfg["phan_tich"]["vi_tri_ngoi"]["so_lan_bootstrap"] = 10
+    cfg["phan_tich"]["tuoi_phuong_tien"]["so_lan_bootstrap"] = 50
     cfg["phan_tich"]["tuoi_nan_nhan"].update(
         nguong_chinh=2, nguong_do_nhay=[1, 2, 100], so_lan_bootstrap=10
     )
@@ -118,10 +119,11 @@ def test_tat_ca_va_tung_giai_doan(du_an):
     phan_tich = doc_json(du_an / "data/interim/_chay/phan-tich.json")
     for khoa in ("du_lieu", "ket_qua_phan_tich", "bootstrap"):
         assert chi_tiet[khoa] == phan_tich[khoa]
-    assert len(tom_tat["bang"]) == 22  # 21 bang phan tich + 1 bang lam sach
-    assert len(tom_tat["hinh"]) == 8
+    assert all(d["so_lan_thu"] == 50 for d in chi_tiet["bootstrap"]["tuoi_phuong_tien"])
+    assert len(tom_tat["bang"]) == 23  # 22 bang phan tich + 1 bang lam sach
+    assert len(tom_tat["hinh"]) == 9
     cac_bang = {
-        "tuoi_phuong_tien": ["tong_the", "so_sanh", "phan_tang", "chat_luong", "do_nhay"],
+        "tuoi_phuong_tien": ["tong_the", "so_sanh", "phan_tang", "chat_luong", "do_nhay", "bootstrap"],
         "vi_tri_ngoi": ["tong_the", "so_sanh", "phan_tang", "chat_luong", "do_nhay", "bootstrap"],
         "tuoi_nan_nhan": ["bang_11_nhom", "bang_5_nhom", "bang_ket_qua_chinh",
                           "bang_trong_so_chinh", "bang_n", "bang_ksi", "bao_cao_mau",

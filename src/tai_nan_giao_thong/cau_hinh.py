@@ -267,6 +267,10 @@ class CauHinh:
                 "dpi phai la so nguyen duong"
             )
 
+        so_lan = self.lay("phan_tich.tuoi_phuong_tien.so_lan_bootstrap")
+        if type(so_lan) is not int or so_lan < 2:
+            raise DuLieuError("so_lan_bootstrap tuoi phuong tien phai la so nguyen >= 2")
+
         # 9. Kiem tra cau hinh tuoi nan nhan
         if "tuoi_nan_nhan" in self.lay("phan_tich"):
             self._kiem_tra_tuoi_nan_nhan()
