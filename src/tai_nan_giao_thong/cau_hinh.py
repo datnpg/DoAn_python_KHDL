@@ -1,5 +1,6 @@
 """Doc, kiem tra va cung cap cau hinh chung cua do an."""
 
+import hashlib
 from copy import deepcopy
 from pathlib import Path, PureWindowsPath
 from typing import Any
@@ -156,6 +157,30 @@ class CauHinh:
         """Tra ve gia tri seed da duoc kiem tra."""
         return self.lay("seed")
 
+    def ma_cau_hinh(self) -> str:
+        """Nhận diện cấu hình đã đọc, bỏ qua chú thích và thứ tự khóa."""
+        noi_dung = yaml.safe_dump(self._du_lieu, sort_keys=True)
+        return hashlib.sha256(noi_dung.encode("utf-8")).hexdigest()
+
+    def _kiem_tra_phan_tang(self) -> None:
+        """Chỉ hỗ trợ các biến đã có quy tắc kiểm tra dữ liệu."""
+        chung = {"vehicle_type", "age_band_of_casualty", "speed_limit", "collision_year"}
+        for muc, hop_le in (("vi_tri_ngoi", chung),
+                            ("tuoi_phuong_tien", chung | {"casualty_class"})):
+            khoa = f"phan_tich.{muc}.cot_boi_canh"
+            cot = self.lay(khoa)
+            if (not isinstance(cot, list) or not cot
+                    or any(not isinstance(x, str) or x not in hop_le for x in cot)
+                    or len(set(cot)) != len(cot)):
+                raise DuLieuError(f"{khoa} phai gom cac cot hop le, khong trung")
+        ghe = self.lay("phan_tich.vi_tri_ngoi.ma_vi_tri")
+        if (not isinstance(ghe, dict) or set(ghe) != {1, 2}
+                or any(type(k) is not int for k in ghe)
+                or any(not isinstance(v, str) or not v.strip() or v != v.strip()
+                       for v in ghe.values())
+                or ghe[1].casefold() == ghe[2].casefold()):
+            raise DuLieuError("ma_vi_tri can hai nhan khac nhau cho ma 1 va 2")
+
     def _kiem_tra(self) -> None:
         """Kiem tra cac muc va tham so cau hinh quan trong."""
 
@@ -267,6 +292,7 @@ class CauHinh:
                 "dpi phai la so nguyen duong"
             )
 
+        self._kiem_tra_phan_tang()
         so_lan = self.lay("phan_tich.tuoi_phuong_tien.so_lan_bootstrap")
         if type(so_lan) is not int or so_lan < 2:
             raise DuLieuError("so_lan_bootstrap tuoi phuong tien phai la so nguyen >= 2")

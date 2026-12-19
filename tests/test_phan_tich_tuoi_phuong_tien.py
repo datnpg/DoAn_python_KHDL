@@ -230,3 +230,24 @@ def test_bootstrap_mot_vu(df_phan_tich):
     kq = phan_tich_tuoi_phuong_tien(df, 2)
     with pytest.raises(DuLieuError, match="hai vu"):
         bootstrap_tuoi_phuong_tien(df, kq, 10, 42)
+
+
+def test_bootstrap_tuoi_xe_doi_cot_yaml(tmp_path, df_phan_tich):
+    """Bỏ tốc độ phải gộp hai tầng cả khi lấy mẫu lại."""
+    from pathlib import Path
+    import yaml
+    from src.tai_nan_giao_thong.cau_hinh import CauHinh
+    from src.tai_nan_giao_thong.phan_tich_tuoi_phuong_tien import bootstrap_tuoi_phuong_tien
+
+    cfg = yaml.safe_load((Path(__file__).resolve().parents[1] / "cau_hinh.yaml").read_text(encoding="utf-8"))
+    cfg["phan_tich"]["tuoi_phuong_tien"]["cot_boi_canh"] = ["collision_year"]
+    p = tmp_path / "xe.yaml"
+    p.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    c = CauHinh(p)
+    df = df_phan_tich.drop(columns="speed_limit")
+    kq = phan_tich_tuoi_phuong_tien(df, 2, cau_hinh=c)
+    assert kq["so_tang_du_mau"] == 1
+    assert "speed_limit" not in kq["phan_tang"]
+    b = bootstrap_tuoi_phuong_tien(df, kq, 50, 42, cau_hinh=c)
+    assert b["so_lan_hop_le"].min() >= 2
+    assert b["ty_le_ksi_chuan_hoa_pct"].tolist() == pytest.approx(kq["so_sanh"]["ty_le_tho"].tolist())

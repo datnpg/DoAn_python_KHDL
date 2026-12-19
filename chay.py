@@ -79,6 +79,14 @@ def doc_json(tep: Path, giai_doan: str) -> dict:
     return json.loads(tep.read_text(encoding="utf-8"))
 
 
+def doc_trang_thai(cau_hinh: CauHinh, buoc: str) -> dict:
+    """Chặn dùng lại kết quả trung gian thuộc cấu hình khác."""
+    du_lieu = doc_json(tep_trang_thai(cau_hinh, buoc), buoc)
+    if du_lieu.pop("ma_cau_hinh", None) != cau_hinh.ma_cau_hinh():
+        raise DuLieuError("Cau hinh da thay doi hoac trang thai cu. Hay chay lai tat-ca.")
+    return du_lieu
+
+
 def doc_trung_gian(cau_hinh: CauHinh, tep: Path, giai_doan: str,
                   **kwargs) -> pd.DataFrame:
     if not tep.is_file():
@@ -122,6 +130,7 @@ def giai_doan_nap(cau_hinh: CauHinh) -> dict:
         logging.info("nap %s: tep=%s; vao=%d, ra=%d, loai=0; cot=%d",
                      ten, tep, len(df), len(df), len(df.columns))
     ghi_json(tep_trang_thai(cau_hinh, "nap"), {
+        "ma_cau_hinh": cau_hinh.ma_cau_hinh(),
         "so_dong": {ten: len(df) for ten, df in cac_bang.items()},
         "thoi_gian": time.perf_counter() - bat_dau,
     })
@@ -132,7 +141,7 @@ def giai_doan_lam_sach(cau_hinh: CauHinh, cac_bang: dict | None = None
                         ) -> pd.DataFrame:
     """Làm sạch, thống kê 4 lỗi, chọn cột, ghép và xuất dữ liệu."""
     bat_dau = time.perf_counter()
-    thong_tin_nap = doc_json(tep_trang_thai(cau_hinh, "nap"), "nap")
+    thong_tin_nap = doc_trang_thai(cau_hinh, "nap")
     if cac_bang is None:
         bo_nap = BoNapDuLieu(cau_hinh)
         cac_bang = {}
@@ -182,6 +191,7 @@ def giai_doan_lam_sach(cau_hinh: CauHinh, cac_bang: dict | None = None
                  cau_hinh.lay("ghep_bang.how"), bao_cao["khoa_mo_coi"])
 
     ghi_json(tep_trang_thai(cau_hinh, "lam-sach"), {
+        "ma_cau_hinh": cau_hinh.ma_cau_hinh(),
         "so_dong_tho": sum(len(df) for df in cac_bang.values()),
         "so_dong_sach": sum(len(df) for df in cac_bang_sach.values()),
         "thong_ke_lam_sach": {cot: int(thong_ke[cot].sum()) for cot in CAC_LOI},
@@ -200,7 +210,7 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
                          ) -> None:
     """Phân tích, độ nhạy và Cluster Bootstrap, lưu bảng CSV."""
     bat_dau = time.perf_counter()
-    tom_tat = doc_json(tep_trang_thai(cau_hinh, "lam-sach"), "lam-sach")
+    tom_tat = doc_trang_thai(cau_hinh, "lam-sach")
     if df_hop_nhat is None:
         df_hop_nhat = doc_trung_gian(
             cau_hinh, cau_hinh.duong_dan("bang_gop"), "lam-sach",
@@ -375,7 +385,7 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
     })
 
     bao_cao_mau["ty_le_tren_mau_du_dieu_kien_pct"] = (
-        100 * bao_cao_mau["so_nan_nhan"] / n_du_dieu_kien
+        100 * bao_cao_mau["so_nan_nhan"].iloc[1:] / n_du_dieu_kien
     )
 
     luu_bang(
@@ -582,13 +592,14 @@ def giai_doan_phan_tich(cau_hinh: CauHinh, df_hop_nhat: pd.DataFrame | None = No
         },
     }
     tom_tat["thoi_gian_chay_giay"] += time.perf_counter() - bat_dau
+    tom_tat["ma_cau_hinh"] = cau_hinh.ma_cau_hinh()
     ghi_json(tep_trang_thai(cau_hinh, "phan-tich"), tom_tat)
 
 
 def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
     """Chỉ đọc kết quả CSV đã có để vẽ 9 PNG, không phân tích lại."""
     bat_dau = time.perf_counter()
-    tom_tat = doc_json(tep_trang_thai(cau_hinh, "phan-tich"), "phan-tich")
+    tom_tat = doc_trang_thai(cau_hinh, "phan-tich")
 
     def doc_bang(nhom, ten, index=None):
         tep = cau_hinh.duong_dan("bang") / nhom / f"{nhom}_{ten}.csv"

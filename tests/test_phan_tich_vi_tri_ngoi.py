@@ -224,3 +224,24 @@ def test_bootstrap_khong_sua_du_lieu_goc():
             pd.testing.assert_frame_equal(ket_qua[ten], gia_tri_goc, check_exact=True)
         else:
             assert ket_qua[ten] == gia_tri_goc
+
+
+def test_bootstrap_ghe_doi_cot_va_nhan_yaml(tmp_path):
+    """Nhãn ghế và tập tầng cùng tuân theo YAML."""
+    from pathlib import Path
+    import yaml
+    from src.tai_nan_giao_thong.cau_hinh import CauHinh
+
+    cfg = yaml.safe_load((Path(__file__).resolve().parents[1] / "cau_hinh.yaml").read_text(encoding="utf-8"))
+    cfg["phan_tich"]["vi_tri_ngoi"].update(
+        cot_boi_canh=["vehicle_type"], ma_vi_tri={1: "Trước", 2: "Sau"})
+    p = tmp_path / "ghe.yaml"
+    p.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    c = CauHinh(p)
+    df = tao_mau().drop(columns="speed_limit").assign(collision_index=range(10))
+    kq = phan_tich_vi_tri_ngoi(df, 2, cau_hinh=c)
+    assert list(kq["tong_the"].index) == ["Trước", "Sau"]
+    assert kq["so_tang_du_mau"] == 1
+    b = bootstrap_vi_tri_ngoi(df, kq, 50, 42, cau_hinh=c)
+    assert b.loc[0, "so_lan_hop_le"] >= 2
+    assert b.loc[0, "chenh_chuan_hoa"] == pytest.approx(100 / 6)
